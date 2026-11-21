@@ -17,9 +17,6 @@
   --ok: #1f7a4d;
   --er: #b3261e;
   color-scheme: light;
-  box-sizing: border-box;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 :root[data-wp="dusk"] {
@@ -57,21 +54,23 @@
 }
 
 html {
-  scroll-padding-top: env(safe-area-inset-top, 0px);
+  scroll-padding-top: calc(16px + env(safe-area-inset-top, 0px));
   overflow-x: clip;
   background: var(--bg);
+  -webkit-text-size-adjust: 100%;
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  min-height: 100vh;
+  min-height: 100dvh;
   overflow-x: clip;
   font: 14px/1.45 "Plus Jakarta Sans", system-ui, sans-serif;
   color: var(--tx);
   background: transparent;
   font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Clean Static Theme-Matched Gradients */

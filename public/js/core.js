@@ -249,14 +249,14 @@ async function refreshData(silent = false) {
     hasCache = true;
     try { sessionStorage.setItem("mv_cache", freshRaw); } catch (e) {}
 
-    sync("MySQL Live");
+    sync("");
 
     if (!splashActive && (!silent || changed)) {
       if (silent) AN = 0;
       draw();
     }
   } catch (err) {
-    sync("Sync error");
+    sync("Offline");
     console.error(err);
   }
 }

@@ -509,3 +509,68 @@ tr:last-child td { border: 0; }
     grid-column: 1 / -1;
   }
 }
+
+
+/* Prevent iOS Safari input/select blowout inside CSS Grids */
+input, select, textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+.fr > label, .ord-side > label {
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  .inv-bar {
+    padding: 12px;
+    gap: 8px;
+  }
+  .chip-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .chip-row::-webkit-scrollbar { display: none; }
+  .chip { flex: 0 0 auto; }
+
+  .inv-bar select {
+    flex: 1 1 100%;
+    width: 100% !important;
+  }
+
+  .mb {
+    max-height: 90dvh;
+    padding: 20px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+  .mb.ord-modal {
+    height: 92dvh;
+    max-height: 92dvh;
+    border-radius: 24px 24px 0 0;
+  }
+  .ord-top {
+    padding: 12px 14px;
+  }
+  .ord-side, .ord-stage {
+    padding: 14px;
+  }
+  .paper-sheet {
+    padding: 12px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .dr {
+    padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .card h3 {
+    gap: 6px;
+  }
+  .tabs span {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+}

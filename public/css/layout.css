@@ -474,27 +474,83 @@ header { view-transition-name: mv-topbar; }
 }
 
 @media (max-width: 700px) {
-  body { font-size: 15px; }
-  .app, html.nh .app { grid-template-columns: minmax(0, 1fr); padding: 10px 10px 96px; gap: 10px; }
-  html.nh .app { padding-bottom: 20px; }
-  aside { display: none; }
-  #bn { display: flex; }
+  body { font-size: 14.5px; }
 
-  /* Clean 3-Row Symmetrical Mobile Header */
-  header { top: 8px; gap: 8px; padding: 10px 12px; }
-  .nav-toggle { order: 1; width: 36px; height: 36px; }
-  header h1 { order: 2; font-size: 24px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .app, html.nh .app {
+    grid-template-columns: minmax(0, 1fr);
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px calc(92px + env(safe-area-inset-bottom, 0px));
+    gap: 12px;
+  }
+
+  aside { display: none; }
+
+  /* Native iPhone Floating Bottom Navigation */
+  #bn {
+    display: flex;
+    left: 12px;
+    right: 12px;
+    bottom: max(10px, env(safe-area-inset-bottom, 0px));
+    padding: 6px;
+    border-radius: 22px;
+    gap: 4px;
+    -webkit-overflow-scrolling: touch;
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+  }
+  #bn a {
+    min-width: 60px;
+    padding: 7px 10px;
+    border-radius: 16px;
+    font-size: 10px;
+    gap: 3px;
+  }
+
+  /* Clean iPhone 15 Header (No broken desktop sidebar toggle) */
+  header {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 18px;
+  }
+  .nav-toggle { display: none; }
+  header h1 {
+    order: 1;
+    font-size: 25px;
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   #sy { display: none; }
-  .bell { order: 3; padding: 6px; }
-  .prof-wrap { order: 4; }
+  .bell { order: 2; padding: 6px; }
+  .prof-wrap { order: 3; }
   .prof-meta, .prof-chev { display: none; }
   .prof-btn { padding: 3px; }
+  .prof-menu { width: min(260px, calc(100vw - 24px)); right: 0; }
 
-  .hdr-acts { order: 5; flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .hdr-acts .btn { width: 100%; padding: 9px 10px; font-size: 12.5px; }
+  .hdr-acts {
+    order: 4;
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .hdr-acts .btn {
+    width: 100%;
+    padding: 9px 10px;
+    font-size: 13px;
+  }
 
-  .sr { order: 6; flex: 1 1 100%; max-width: none; }
+  .sr { order: 5; flex: 1 1 100%; max-width: none; }
   .sr kbd { display: none; }
   input, select, textarea { font-size: 16px; }
-  #toast { bottom: 88px; left: 14px; right: 14px; text-align: center; }
+
+  #toast {
+    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    right: 12px;
+    text-align: center;
+  }
 }

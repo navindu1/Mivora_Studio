@@ -23,15 +23,15 @@ function renderDashboard() {
   const adm = isAdmin();
 
   return (
-    `<div class="gr"><div><small class="mu">${new Date().toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long" })}</small><h2>${gt}, ${E(sh().name)}</h2></div><div class="mu">${pk} orders waiting to be packed</div></div>` +
+    `<div class="gr"><div><small class="mu">${new Date().toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long" })}</small><h2>${gt}, ${E(sh().name)}</h2></div>${pk ? `<span class="pill wn">${pk} to pack</span>` : ""}</div>` +
     `<div class="grid k5">${kpi("Today’s Revenue", fm(td))}${adm ? kpi("Net Profit", fm(f.net), f.net < 0 ? "er" : "ok") : ""}${kpi("Orders to Pack", pk)}${kpi("COD Pending", fm(cd), "wn")}${kpi("Low Stock Alerts", low().length, "er")}</div>` +
     `<div class="grid c2">` +
-    `<div class="g card"><h3>${adm ? "Revenue vs Net Profit (Live)" : "Sales Revenue Trend (Live)"}<span class="tabs">${["7D", "30D", "12M"].map((t) => `<span class="${t === CT ? "on" : ""}" onclick="CT='${t}';draw()">${t.replace("D", " Days").replace("12M", "12 Months")}</span>`).join("")}</span></h3><div id="ch" style="position:relative"><svg id="sv" viewBox="0 0 600 220" style="width:100%;height:auto"></svg><div class="tip g" id="tp"></div></div><small class="mu"><span class="ok">●</span> Revenue${adm ? ` &nbsp;<span class="wn">●</span> Net profit` : ""} · live MySQL data</small></div>` +
+    `<div class="g card"><h3>${adm ? "Revenue vs Net Profit" : "Sales Revenue"}<span class="tabs">${["7D", "30D", "12M"].map((t) => `<span class="${t === CT ? "on" : ""}" onclick="CT='${t}';draw()">${t.replace("D", " Days").replace("12M", "12 Months")}</span>`).join("")}</span></h3><div id="ch" style="position:relative"><svg id="sv" viewBox="0 0 600 220" style="width:100%;height:auto"></svg><div class="tip g" id="tp"></div></div><small class="mu"><span class="ok">●</span> Revenue${adm ? ` &nbsp;<span class="wn">●</span> Net Profit` : ""}</small></div>` +
     `<div class="g card fp-card">` +
       `<h3>Fulfillment Progress <a href="/orders" class="mu" style="font-size:12px;text-decoration:none;font-weight:600">Orders →</a></h3>` +
       `<div class="fp-center">` +
         `<div class="ring" style="background:conic-gradient(var(--btn) ${pc * 3.6}deg,var(--in) 0)"><b>${pc}%</b></div>` +
-        `<p class="mu" style="text-align:center;margin:2px 0 0;font-size:12.5px">${ok} of ${ta} active order(s) packed or shipped</p>` +
+        `<p class="mu" style="text-align:center;margin:2px 0 0;font-size:12.5px">${ok} / ${ta} fulfilled</p>` +
       `</div>` +
       `<div class="fp-grid">` +
         `<div class="fp-stat"><small>To Pack</small><b class="${stPending ? "wn" : ""}">${stPending}</b></div>` +
@@ -40,11 +40,12 @@ function renderDashboard() {
         `<div class="fp-stat"><small>Delivered</small><b class="ok">${stDelivered}</b></div>` +
       `</div>` +
     `</div>` +
+    `</div>` +
     `<div class="grid c2e">` +
     `<div class="g card"><h3>Sales by Channel</h3>${CH.map((c) => `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between"><span>${c}</span><b>${fm(ch[c] || 0)}</b></div><div class="bar"><i style="width:${((ch[c] || 0) / mx) * 100}%"></i></div></div>`).join("")}</div>` +
-    `<div class="g card"><h3>Low-Stock Watchlist<button class="btn sm s" onclick="stkM()">Restock</button></h3>${low().map((p) => `<div style="display:flex;justify-content:space-between;padding:7px 0"><span>${E(p.name)}</span><span class="pill ${pst(p)[1]}">${tot(p)} left</span></div>`).join("") || "<p class='mu'>All healthy.</p>"}</div>` +
+    `<div class="g card"><h3>Low-Stock Watchlist<button class="btn sm s" onclick="stkM()">Restock</button></h3>${low().map((p) => `<div style="display:flex;justify-content:space-between;padding:7px 0"><span>${E(p.name)}</span><span class="pill ${pst(p)[1]}">${tot(p)} left</span></div>`).join("") || "<p class='mu'>No low-stock items.</p>"}</div>` +
     `</div>` +
-    `<div class="g card"><h3>Recent Orders<a class="mu" style="cursor:pointer;text-decoration:none" href="/orders">View all →</a></h3>${[...S.O].reverse().slice(0, 5).map((o) => `<div class="rw" style="cursor:pointer" onclick="invM('${o.id}')"><span><b>${o.id}</b> · ${E(o.cust)}<br><small class="mu">${o.ch} · ${o.items.length} item(s)</small></span><span style="text-align:right"><b>${fm(ot(o))}</b><br><span class="pill">${ST[o.st]}</span></span></div>`).join("") || "<p class='mu'>No orders yet. Click + New Order to create your first order.</p>"}</div>`
+    `<div class="g card"><h3>Recent Orders<a class="mu" style="cursor:pointer;text-decoration:none" href="/orders">View all →</a></h3>${[...S.O].reverse().slice(0, 5).map((o) => `<div class="rw" style="cursor:pointer" onclick="invM('${o.id}')"><span><b>${o.id}</b> · ${E(o.cust)}<br><small class="mu">${o.ch} · ${o.items.length} item(s)</small></span><span style="text-align:right"><b>${fm(ot(o))}</b><br><span class="pill">${ST[o.st]}</span></span></div>`).join("") || "<p class='mu'>No orders yet.</p>"}</div>`
   );
 }
 

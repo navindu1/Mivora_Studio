@@ -68,9 +68,9 @@ async function doChangePwd() {
 function prdM() {
   mdl(
     "Add Product",
-    `<div class="fr">${fld("Name", "a1")}${fld("Category", "a2", "text", "Tops")}${fld("Cost (COGS)", "a3", "number")}${fld("Selling price", "a4", "number")}${fld("Low-stock threshold", "a5", "number", 10)}${fld("Colorways (comma separated)", "a6", "text", "Black, Ivory")}</div>` +
-      `<label class="mu" style="display:grid;gap:4px;margin-bottom:10px;font-size:11px;font-weight:600">Product Photo (JPG / PNG / WebP, max 5MB)<input type="file" id="aImg" accept="image/*"></label>` +
-      `<small class="mu">Starting qty per size (applied to each colorway)</small>` +
+    `<div class="fr">${fld("Product Name", "a1")}${fld("Category", "a2", "text", "Tops")}${fld("Cost Price", "a3", "number")}${fld("Selling Price", "a4", "number")}${fld("Low-Stock Alert", "a5", "number", 10)}${fld("Colorways", "a6", "text", "Black, Ivory")}</div>` +
+      `<label class="mu" style="display:grid;gap:4px;margin-bottom:10px;font-size:11px;font-weight:600">Product Photo<input type="file" id="aImg" accept="image/*"></label>` +
+      `<small class="mu" style="font-weight:600">Starting Stock by Size</small>` +
       `<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0 12px">${SZ.map((s) => `<label class="mu">${s}<input type="number" min="0" id="z${s}" value="3"></label>`).join("")}</div>`,
     "addP()"
   );
@@ -309,8 +309,8 @@ function ordM() {
     "New Order",
     `<div id="custMatch" class="cust-match"></div>` +
       `<div class="fr">` +
-      `<label>Phone (07…) <small class="mu">auto-fills repeat customers</small><input id="o2" type="tel" placeholder="077 123 4567" oninput="checkRepeatCustomer(this.value)"></label>` +
-      `<label>WhatsApp number<input id="o12" type="tel" placeholder="077 123 4567" oninput="checkRepeatCustomer(this.value)"></label>` +
+      `<label>Phone<input id="o2" type="tel" placeholder="077 123 4567" oninput="checkRepeatCustomer(this.value)"></label>` +
+      `<label>WhatsApp<input id="o12" type="tel" placeholder="077 123 4567" oninput="checkRepeatCustomer(this.value)"></label>` +
       `</div>` +
       `<div class="fr">${fld("Customer Name", "o1")}${pop("Channel", "o4", opts(CH))}</div>` +
       `${fld("Delivery Address", "o3")}` +
@@ -1117,9 +1117,9 @@ function csv(t) {
 }
 
 async function fresh() {
-  const ok = await showConfirm("This will permanently clear ALL products, orders, expenses, suppliers, and logs from MySQL. Users & Shop settings will be kept.", {
-    title: "Clear All Shop Data?",
-    confirmText: "Yes, Clear Everything",
+  const ok = await showConfirm("Permanently clear all products, orders, expenses, suppliers, and logs? User accounts and studio settings will be preserved.", {
+    title: "Reset Studio Data?",
+    confirmText: "Reset All",
     danger: true,
   });
   if (!ok) return;
@@ -1128,7 +1128,7 @@ async function fresh() {
     sessionStorage.removeItem("mv_cache");
     window.location.href = "/inventory";
   } catch (err) {
-    showAlert(err.message, { title: "Clear Failed", type: "er" });
+    showAlert(err.message, { title: "Reset Failed", type: "er" });
   }
 }
 
