@@ -1,0 +1,18 @@
+</main>
+</div>
+<div class="mdl" id="m" onclick="if(event.target===this)cm()"></div>
+<div class="dlg-ov" id="dlg"></div>
+<div class="dr g" id="dr"></div>
+<div id="toast" class="g"></div>
+<nav id="bn" class="g"></nav>
+
+<script src="/js/core.js"></script>
+<script src="/js/modals.js"></script>
+<script src="/js/pages/<%= pageScript %>.js"></script>
+<script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+</script>
+</body>
+</html>

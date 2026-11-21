@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" data-wp="warm">
+<head>
+  <meta charset="utf-8">
+  <title><%= pageTitle %> · Mivora Studio</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#6A040F">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mivora Studio">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <style>
+    html{background:#F6EFE4;color-scheme:light}
+    html[data-wp="dusk"]{background:#2a1020;color-scheme:dark}
+    html[data-wp="midnight"]{background:#0d0709;color-scheme:dark}
+    body{margin:0;background:transparent}
+  </style>
+  <script>
+    (function () {
+      try {
+        var saved = JSON.parse(localStorage.getItem("mv2")) || {};
+        var wp = saved.wp || (matchMedia("(prefers-color-scheme:dark)").matches ? "midnight" : "warm");
+        document.documentElement.dataset.wp = wp;
+        if (saved.nv) document.documentElement.classList.add("nh");
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Pinyon+Script&family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+</head>
+<body
+  data-page="<%= typeof activePage !== 'undefined' ? activePage : '' %>"
+  data-user="<%= typeof user !== 'undefined' && user ? JSON.stringify({ id: user.id, name: user.name, email: user.email, role: user.role }) : '' %>">
+<script>
+  try {
+    var rawUser = document.body.dataset.user;
+    window.__USER__ = rawUser ? JSON.parse(rawUser) : null;
+  } catch (e) {
+    window.__USER__ = null;
+  }
+</script>

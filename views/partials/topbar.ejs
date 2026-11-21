@@ -1,0 +1,98 @@
+<%
+  const _tu = typeof user !== 'undefined' && user ? user : { name: 'Studio', email: '', role: 'staff' };
+  const _tAdm = _tu.role === 'admin';
+  const _tInit = (_tu.name || 'M').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+%>
+    <header class="g">
+      <button type="button" id="navTgBtn" class="nav-toggle" onclick="tgNav()" title="Hide / Show Sidebar (Ctrl+B)" aria-label="Toggle navigation">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="16" rx="3"/>
+          <path d="M9 4v16"/>
+          <path class="tg-arrow" d="M15 9l-3 3 3 3"/>
+        </svg>
+      </button>
+
+      <h1 id="ttl"><%= pageTitle %></h1>
+      <span id="sy" class="mu" style="font-size:11px"></span>
+
+      <div class="sr">
+        <input id="q" placeholder="Search…">
+        <kbd>Ctrl K</kbd>
+      </div>
+
+      <button type="button" class="btn" onclick="ordM()">+ New Order</button>
+      <button type="button" class="btn s" onclick="stkM()">+ Add Stock</button>
+
+      <div class="bell" onclick="ntf()" title="Notifications">
+        <span id="bi">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>
+          </svg>
+        </span>
+        <b id="nb" style="display:none"></b>
+      </div>
+
+      <div class="prof-wrap" id="profWrap">
+        <button type="button" class="prof-btn" onclick="tgProfile(event)" title="Account & Settings">
+          <span class="avatar" id="profAv"><%= _tInit %></span>
+          <span class="prof-meta">
+            <b id="profName"><%= _tu.name %></b>
+            <small id="profRole"><%= _tu.role %></small>
+          </span>
+          <svg class="prof-chev" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9l6 6 6-6"/>
+          </svg>
+        </button>
+
+        <div class="prof-menu g" id="profMenu">
+          <div class="prof-head">
+            <span class="avatar lg" id="profAvLg"><%= _tInit %></span>
+            <div style="min-width:0">
+              <div id="profMenuName" style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><%= _tu.name %></div>
+              <div id="profMenuEmail" class="mu" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><%= _tu.email %></div>
+              <span id="profMenuRole" class="pill <%= _tAdm ? 'ok' : '' %>" style="margin-top:4px;text-transform:uppercase;font-size:9.5px"><%= _tu.role %></span>
+            </div>
+          </div>
+
+          <div class="prof-sep"></div>
+
+          <% if (_tAdm) { %>
+          <a id="profSetLink" href="/settings" class="prof-item">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>
+            </svg>
+            <span>Studio Settings</span>
+          </a>
+          <% } %>
+
+          <button type="button" class="prof-item" onclick="tgProfile();pwdM()">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <span>Change Password</span>
+          </button>
+
+          <div class="prof-theme">
+            <small class="mu" style="font-weight:600">Theme</small>
+            <div class="tabs" id="wpTop">
+              <span data-w="warm">Warm</span>
+              <span data-w="dusk">Dusk</span>
+              <span data-w="midnight">Night</span>
+            </div>
+          </div>
+
+          <div class="prof-sep"></div>
+
+          <button type="button" class="prof-item er" onclick="logout()">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+    </header>

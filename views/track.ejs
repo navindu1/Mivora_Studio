@@ -1,0 +1,122 @@
+<%- include('partials/head') %>
+<style>
+  .trk-wrap { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .trk-card { width: min(540px, 100%); padding: 28px 24px; }
+  .trk-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .trk-form label { font-size: 11px; font-weight: 600; color: var(--mu); display: grid; gap: 4px; }
+  .trk-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 20px 0 14px; position: relative; }
+  .trk-step { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .trk-dot {
+    width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 12px; font-weight: 700; background: var(--in); border: 1.5px solid var(--gb); color: var(--mu);
+    transition: 0.25s;
+  }
+  .trk-step.done .trk-dot { background: var(--btn); border-color: transparent; color: #fff; box-shadow: 0 4px 14px rgba(106,4,15,.35); }
+  .trk-step.cur .trk-dot { outline: 3px solid color-mix(in srgb, var(--ac) 35%, transparent); }
+  .trk-step small { font-size: 10.5px; color: var(--mu); font-weight: 600; }
+  .trk-step.done small { color: var(--tx); }
+  .trk-res { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--gb); display: none; }
+  .trk-res.on { display: block; animation: mgCard 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @media (max-width: 560px) {
+    .trk-form { grid-template-columns: 1fr; }
+    .trk-steps { gap: 3px; }
+    .trk-step small { font-size: 9.5px; }
+  }
+</style>
+
+<div class="trk-wrap">
+  <div class="g trk-card">
+    <div class="logo" style="padding-bottom:6px">
+      <b style="font-size:56px">Mivora</b>
+      <small>WEAR YOUR AURA</small>
+    </div>
+    <p class="mu" style="text-align:center;margin:4px 0 0">Track your order status &amp; courier details live</p>
+
+    <form id="trkForm">
+      <div class="trk-form">
+        <label>
+          Order ID
+          <input id="trkCode" placeholder="e.g. MV-1001" required>
+        </label>
+        <label>
+          Phone Number
+          <input id="trkPhone" type="tel" placeholder="077 123 4567" required>
+        </label>
+      </div>
+      <div id="trkErr" class="er" style="font-size:12.5px;min-height:18px;margin-top:8px"></div>
+      <button type="submit" class="btn" style="width:100%;padding:11px;margin-top:4px">Track My Order</button>
+    </form>
+
+    <div id="trkRes" class="trk-res"></div>
+  </div>
+</div>
+
+<script>
+  const STEPS = ["Placed", "Confirmed", "Packed", "Dispatched", "Delivered"];
+  const ALL_ST = ["Order Placed", "Confirmed", "Packed", "Dispatched", "Delivered", "Returned", "Cancelled"];
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // Pre-fill Order ID if opened via shared link (/track?code=MV-1001)
+  const qs = new URLSearchParams(window.location.search);
+  if (qs.get("code")) {
+    document.getElementById("trkCode").value = qs.get("code").toUpperCase();
+    document.getElementById("trkPhone").focus();
+  }
+
+  document.getElementById("trkForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById("trkErr");
+    const resEl = document.getElementById("trkRes");
+    errEl.textContent = "";
+    resEl.classList.remove("on");
+
+    const code = document.getElementById("trkCode").value.trim();
+    const phone = document.getElementById("trkPhone").value.trim();
+
+    try {
+      const r = await fetch(`/api/public/track?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phone)}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        errEl.textContent = d.error || "Order not found.";
+        return;
+      }
+
+      const isClosed = d.status >= 5;
+      const stepsHtml = isClosed
+        ? `<div style="text-align:center;margin:14px 0"><span class="pill er" style="font-size:13px;padding:6px 14px">${ALL_ST[d.status]}</span></div>`
+        : `<div class="trk-steps">${STEPS.map((label, idx) => {
+            const done = idx <= d.status;
+            const cur = idx === d.status;
+            return `<div class="trk-step ${done ? "done" : ""} ${cur ? "cur" : ""}"><div class="trk-dot">${done ? "✓" : idx + 1}</div><small>${label}</small></div>`;
+          }).join("")}</div>`;
+
+      const shopDigits = String(d.shopPhone || "").replace(/\D/g, "");
+      const waNum = shopDigits.startsWith("0") ? "94" + shopDigits.slice(1) : shopDigits;
+      const waHelp = waNum
+        ? `<a class="btn s" style="width:100%;margin-top:12px" target="_blank" rel="noopener" href="https://wa.me/${waNum}?text=${encodeURIComponent("Hi " + d.shopName + ", I have a question about order " + d.id)}">Need help? Chat on WhatsApp</a>`
+        : "";
+
+      resEl.innerHTML =
+        `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">` +
+          `<div><b>Hi ${esc(d.firstName)}!</b><div class="mu" style="font-size:12px">Order ${esc(d.id)} · ${esc(d.date)}</div></div>` +
+          `<span class="pill ${isClosed ? "er" : "ok"}">${ALL_ST[d.status]}</span>` +
+        `</div>` +
+        stepsHtml +
+        `<div class="g" style="padding:12px 14px;border-radius:14px;background:var(--in)">` +
+          `<div class="rw" style="padding-top:0"><span class="mu">Courier</span><b>${esc(d.courier)}</b></div>` +
+          `<div class="rw"><span class="mu">Tracking Number</span><b>${esc(d.trk || "Pending dispatch")}</b></div>` +
+          `<div class="rw"><span class="mu">Payment</span><b>${esc(d.pay)} · ${esc(d.currency)} ${Math.round(d.total).toLocaleString("en-US")}</b></div>` +
+          `<div style="padding-top:8px"><small class="mu" style="display:block;margin-bottom:4px">Items</small>` +
+            d.items.map((i) => `<div style="font-size:13px"><b>${i.q}×</b> ${esc(i.name)} <span class="mu">(${esc(i.s)} / ${esc(i.c)})</span></div>`).join("") +
+          `</div>` +
+        `</div>` +
+        waHelp;
+
+      resEl.classList.add("on");
+    } catch {
+      errEl.textContent = "Unable to connect right now. Please try again.";
+    }
+  });
+</script>
+</body>
+</html>

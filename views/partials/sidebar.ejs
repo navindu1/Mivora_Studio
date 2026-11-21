@@ -1,0 +1,52 @@
+<%
+  const _u = typeof user !== 'undefined' && user ? user : { role: 'staff' };
+  const _adm = _u.role === 'admin';
+  const _pg = [
+    { id: "dash", label: "Overview",  href: "/",          ico: '<path d="M3 13h8V3H3zM13 21h8v-6h-8zM13 11h8V3h-8zM3 21h8v-6H3z"/>' },
+    { id: "inv",  label: "Inventory", href: "/inventory", ico: '<path d="M8 3 3 6l2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z"/>' },
+    { id: "ord",  label: "Orders",    href: "/orders",    ico: '<path d="M5 8h14l-1 13H6zM9 8a3 3 0 0 1 6 0"/>' },
+    { id: "fin",  label: "Finance",   href: "/finance",   ico: '<path d="M3 17l5-5 4 4 8-9M15 7h5v5"/>', adminOnly: true },
+    { id: "cus",  label: "Customers", href: "/customers", ico: '<circle cx="9" cy="8" r="3.5"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a3.5 3.5 0 0 1 0 7M22 21c0-3-2-5-4-5.5"/>' },
+    { id: "sup",  label: "Suppliers", href: "/suppliers", ico: '<path d="M2 6h12v10H2zM14 10h4l3 3v3h-7z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>' },
+    { id: "pln",  label: "Planner",   href: "/planner",   ico: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>' },
+    { id: "ana",  label: "Analytics", href: "/analytics", ico: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
+    { id: "set",  label: "Settings",  href: "/settings",  ico: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', adminOnly: true },
+  ].filter(p => !p.adminOnly || _adm);
+%>
+
+<div id="ld"><b>Mivora</b><small>WEAR YOUR AURA</small><i></i></div>
+<script>
+  if (sessionStorage.getItem("mv_loaded")) {
+    var ldEl = document.getElementById("ld");
+    if (ldEl) ldEl.remove();
+  }
+</script>
+
+<div class="app">
+  <aside class="g">
+    <a href="/" class="logo" title="Mivora Studio">
+      <b>Mivora</b>
+      <small>WEAR YOUR AURA</small>
+      <em class="mono">M</em>
+    </a>
+    <nav id="nav">
+      <% _pg.forEach(p => { %>
+        <a href="<%= p.href %>" class="<%= activePage === p.id ? 'on' : '' %>" data-tip="<%= p.label %>">
+          <i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><%- p.ico %></svg></i>
+          <span><%= p.label %></span>
+        </a>
+      <% }) %>
+    </nav>
+    <div class="side-foot">
+      <div class="wp-full">
+        <small class="mu" style="display:block;margin-bottom:5px;font-weight:600">Backdrop</small>
+        <div class="tabs" id="wp" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr);text-align:center">
+          <span data-w="warm">Warm</span>
+          <span data-w="dusk">Dusk</span>
+          <span data-w="midnight">Night</span>
+        </div>
+      </div>
+      <button type="button" class="wp-cycle" id="themeCycleBtn" onclick="cycleTheme()" data-tip="Switch Theme" aria-label="Switch Theme"></button>
+    </div>
+  </aside>
+  <main>
