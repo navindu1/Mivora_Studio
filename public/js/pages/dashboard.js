@@ -13,6 +13,10 @@ function renderDashboard() {
   const ok = S.O.filter((o) => o.st >= 2 && o.st < 5).length;
   const ta = S.O.filter((o) => o.st < 5).length;
   const pc = Math.round((ok / Math.max(ta, 1)) * 100);
+  const stPending = S.O.filter((o) => o.st <= 1).length;
+  const stPacked = S.O.filter((o) => o.st === 2).length;
+  const stDispatched = S.O.filter((o) => o.st === 3).length;
+  const stDelivered = S.O.filter((o) => o.st === 4).length;
 
   const h = new Date().getHours();
   const gt = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
@@ -23,7 +27,18 @@ function renderDashboard() {
     `<div class="grid k5">${kpi("Today’s Revenue", fm(td))}${adm ? kpi("Net Profit", fm(f.net), f.net < 0 ? "er" : "ok") : ""}${kpi("Orders to Pack", pk)}${kpi("COD Pending", fm(cd), "wn")}${kpi("Low Stock Alerts", low().length, "er")}</div>` +
     `<div class="grid c2">` +
     `<div class="g card"><h3>${adm ? "Revenue vs Net Profit (Live)" : "Sales Revenue Trend (Live)"}<span class="tabs">${["7D", "30D", "12M"].map((t) => `<span class="${t === CT ? "on" : ""}" onclick="CT='${t}';draw()">${t.replace("D", " Days").replace("12M", "12 Months")}</span>`).join("")}</span></h3><div id="ch" style="position:relative"><svg id="sv" viewBox="0 0 600 220" style="width:100%;height:auto"></svg><div class="tip g" id="tp"></div></div><small class="mu"><span class="ok">●</span> Revenue${adm ? ` &nbsp;<span class="wn">●</span> Net profit` : ""} · live MySQL data</small></div>` +
-    `<div class="g card"><h3>Fulfillment Progress</h3><div class="ring" style="background:conic-gradient(var(--btn) ${pc * 3.6}deg,var(--in) 0)"><b>${pc}%</b></div><p class="mu" style="text-align:center;margin:10px 0 0">${ok} of ${ta} orders packed or shipped</p></div>` +
+    `<div class="g card fp-card">` +
+      `<h3>Fulfillment Progress <a href="/orders" class="mu" style="font-size:12px;text-decoration:none;font-weight:600">Orders →</a></h3>` +
+      `<div class="fp-center">` +
+        `<div class="ring" style="background:conic-gradient(var(--btn) ${pc * 3.6}deg,var(--in) 0)"><b>${pc}%</b></div>` +
+        `<p class="mu" style="text-align:center;margin:2px 0 0;font-size:12.5px">${ok} of ${ta} active order(s) packed or shipped</p>` +
+      `</div>` +
+      `<div class="fp-grid">` +
+        `<div class="fp-stat"><small>To Pack</small><b class="${stPending ? "wn" : ""}">${stPending}</b></div>` +
+        `<div class="fp-stat"><small>Packed</small><b>${stPacked}</b></div>` +
+        `<div class="fp-stat"><small>Dispatched</small><b>${stDispatched}</b></div>` +
+        `<div class="fp-stat"><small>Delivered</small><b class="ok">${stDelivered}</b></div>` +
+      `</div>` +
     `</div>` +
     `<div class="grid c2e">` +
     `<div class="g card"><h3>Sales by Channel</h3>${CH.map((c) => `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between"><span>${c}</span><b>${fm(ch[c] || 0)}</b></div><div class="bar"><i style="width:${((ch[c] || 0) / mx) * 100}%"></i></div></div>`).join("")}</div>` +

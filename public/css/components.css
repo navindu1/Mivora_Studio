@@ -470,3 +470,42 @@ tr:last-child td { border: 0; }
   .ord-stage { overflow-y: visible; }
   .paper-sheet { padding: 14px; flex: none; }
 }
+
+
+/* Fulfillment Progress Balanced Layout */
+.fp-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+.fp-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.fp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.fp-stat {
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--in);
+  border: 1px solid var(--gb);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+.fp-stat small { color: var(--mu); font-weight: 600; }
+.fp-stat b { font-size: 14px; }
+
+@media (max-width: 700px) {
+  .k5 > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}

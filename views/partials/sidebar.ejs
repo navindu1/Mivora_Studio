@@ -25,10 +25,20 @@
 <div class="app">
   <aside class="g">
     <a href="/" class="logo" title="Mivora Studio">
-      <b>Mivora</b>
-      <small>WEAR YOUR AURA</small>
-      <em class="mono">M</em>
+      <span class="logo-full">
+        <img class="lg-img lg-warm" src="/images/logos/logo-warm.png" alt="Mivora" onerror="var p=this.closest('.logo-full');if(p)p.classList.add('fb-warm');this.remove()">
+        <img class="lg-img lg-dusk" src="/images/logos/logo-dusk.png" alt="Mivora" onerror="var p=this.closest('.logo-full');if(p)p.classList.add('fb-dusk');this.remove()">
+        <img class="lg-img lg-night" src="/images/logos/logo-night.png" alt="Mivora" onerror="var p=this.closest('.logo-full');if(p)p.classList.add('fb-night');this.remove()">
+        <span class="lg-fb"><b>Mivora</b><small>WEAR YOUR AURA</small></span>
+      </span>
+      <span class="logo-mini">
+        <img class="lg-m lg-m-warm" src="/images/logos/logo-mini-warm.png" alt="M" onerror="var p=this.closest('.logo-mini');if(p)p.classList.add('fb-m-warm');this.remove()">
+        <img class="lg-m lg-m-dusk" src="/images/logos/logo-mini-dusk.png" alt="M" onerror="var p=this.closest('.logo-mini');if(p)p.classList.add('fb-m-dusk');this.remove()">
+        <img class="lg-m lg-m-night" src="/images/logos/logo-mini-night.png" alt="M" onerror="var p=this.closest('.logo-mini');if(p)p.classList.add('fb-m-night');this.remove()">
+        <em class="mono">M</em>
+      </span>
     </a>
+
     <nav id="nav">
       <% _pg.forEach(p => { %>
         <a href="<%= p.href %>" class="<%= activePage === p.id ? 'on' : '' %>" data-tip="<%= p.label %>">
@@ -37,6 +47,7 @@
         </a>
       <% }) %>
     </nav>
+
     <div class="side-foot">
       <div class="wp-full">
         <small class="mu" style="display:block;margin-bottom:5px;font-weight:600">Backdrop</small>

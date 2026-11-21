@@ -512,21 +512,29 @@ function invH(o, forPrint = false) {
   const total = ot(o);
   const payBadgeColor = o.pay === "COD" ? "#8a5a14" : "#1f7a4d";
   const payBadgeBg = o.pay === "COD" ? "#fdf4e4" : "#e8f6ee";
+  const logoSrc = `${window.location.origin}/images/logos/logo-invoice.png`;
 
   const wrapStyle = forPrint
-    ? "font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#23181b;width:100%;max-width:190mm;min-height:273mm;margin:0 auto;background:#fff;border:1px solid #e4d8ca;border-top:6px solid #6A040F;border-radius:10px;overflow:hidden;display:flex;flex-direction:column"
+    ? "font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#23181b;width:210mm;min-height:297mm;margin:0 auto;background:#fff;border-top:8px solid #6A040F;display:flex;flex-direction:column"
     : "font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#23181b;width:100%;margin:0 auto;background:#fff;border:1px solid #ece3d8;border-top:5px solid #6A040F;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;flex:1";
 
-  const padH = forPrint ? "28px 32px" : "20px 22px";
-  const padSec = forPrint ? "18px 32px" : "14px 22px";
+  const padH = forPrint ? "13mm 15mm 11mm" : "20px 22px";
+  const padSec = forPrint ? "10mm 15mm 6mm" : "14px 22px";
+  const padTbl = forPrint ? "4mm 15mm 10mm" : "6px 22px 14px";
+  const padTot = forPrint ? "6mm 15mm 12mm" : "8px 22px 18px";
+
+  const brandBlock =
+    `<img src="${logoSrc}" alt="${E(s.name)}" style="max-height:${forPrint ? "54px" : "44px"};max-width:190px;width:auto;height:auto;object-fit:contain;display:block;margin-bottom:6px" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">` +
+    `<div style="display:none">` +
+      `<div style="font:400 ${forPrint ? "52px" : "40px"}/0.95 'Pinyon Script',cursive;color:#6A040F">${E(s.name)}</div>` +
+      `<div style="font-size:${forPrint ? "9.5px" : "8.5px"};letter-spacing:0.34em;color:#8c5a60;font-weight:600;margin-top:5px;margin-bottom:8px">WEAR YOUR AURA</div>` +
+    `</div>`;
 
   return (
-    `<div style="${wrapStyle}">` +
-      // Brand Header
+    `<div class="${forPrint ? "a4-inv" : ""}" style="${wrapStyle}">` +
       `<div style="background:#faf6f0;padding:${padH};display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border-bottom:1px solid #ece3d8">` +
         `<div>` +
-          `<div style="font:400 ${forPrint ? "52px" : "40px"}/0.95 'Pinyon Script',cursive;color:#6A040F">${E(s.name)}</div>` +
-          `<div style="font-size:${forPrint ? "9.5px" : "8.5px"};letter-spacing:0.34em;color:#8c5a60;font-weight:600;margin-top:5px;margin-bottom:8px">WEAR YOUR AURA</div>` +
+          brandBlock +
           `<div style="font-size:${forPrint ? "12.5px" : "11.5px"};color:#665559;line-height:1.5">${E(s.addr)}${s.addr && s.phone ? "<br>" : ""}${E(s.phone)}</div>` +
         `</div>` +
         `<div style="text-align:right">` +
@@ -537,7 +545,6 @@ function invH(o, forPrint = false) {
         `</div>` +
       `</div>` +
 
-      // Billed To & Order Info
       `<div style="padding:${padSec};display:grid;grid-template-columns:1.25fr 1fr;gap:16px;font-size:${forPrint ? "13px" : "12.5px"}">` +
         `<div>` +
           `<div style="font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:#8c5a60;font-weight:700;margin-bottom:5px">Billed To</div>` +
@@ -553,8 +560,7 @@ function invH(o, forPrint = false) {
         `</div>` +
       `</div>` +
 
-      // Itemized Table (flex:1 keeps footer neatly anchored to bottom of A4 page)
-      `<div style="padding:${forPrint ? "8px 32px 20px" : "6px 22px 14px"};flex:1">` +
+      `<div style="padding:${padTbl};flex:1">` +
         `<table style="width:100%;border-collapse:collapse;font-size:${forPrint ? "13px" : "12.5px"}">` +
           `<thead><tr style="background:#faf6f0;border-top:1px solid #e6dacb;border-bottom:1px solid #e6dacb">` +
             `<th style="padding:10px;text-align:left;font-size:10px;letter-spacing:0.08em;color:#6A040F">ITEM</th>` +
@@ -580,8 +586,7 @@ function invH(o, forPrint = false) {
         `</table>` +
       `</div>` +
 
-      // Totals & Payment Section (anchored near bottom on A4)
-      `<div style="padding:${forPrint ? "12px 32px 24px" : "8px 22px 18px"};display:grid;grid-template-columns:1.15fr 1fr;gap:18px;align-items:end">` +
+      `<div style="padding:${padTot};display:grid;grid-template-columns:1.15fr 1fr;gap:18px;align-items:end">` +
         `<div>` +
           (o.pay === "Bank Transfer"
             ? bankHtml()
@@ -599,9 +604,35 @@ function invH(o, forPrint = false) {
         `</div>` +
       `</div>` +
 
-      // Footer
-      `<div style="background:#faf6f0;border-top:1px solid #ece3d8;padding:13px 24px;text-align:center;font-size:11.5px;color:#7a656a">${E(s.note || "Thank you for choosing Mivora. Wear your aura.")}</div>` +
+      `<div style="background:#faf6f0;border-top:1px solid #ece3d8;padding:14px 24px;text-align:center;font-size:11.5px;color:#7a656a">${E(s.note || "Thank you for choosing Mivora. Wear your aura.")}</div>` +
     `</div>`
+  );
+}
+
+function buildPrintableDoc(id, type) {
+  const o = S.O.find((x) => x.id === id);
+  if (!o) return "";
+
+  if (type === "lbl") {
+    return buildBulkLabelsDoc([id], false);
+  }
+
+  return (
+    `<!doctype html><html><head><meta charset="utf-8"><title>Invoice ${id}</title>` +
+    `<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Pinyon+Script&display=swap" rel="stylesheet">` +
+    `<style>` +
+      `@page{size:A4 portrait;margin:0}` +
+      `*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}` +
+      `html,body{margin:0;padding:0;background:#1a1114;font-family:'Plus Jakarta Sans',system-ui,sans-serif}` +
+      `body{padding:16px}` +
+      `.no-print{width:210mm;max-width:100%;margin:0 auto 14px;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#2b161d;color:#f6efe4;border:1px solid rgba(255,255,255,.15);border-radius:12px;font-size:13px}` +
+      `.no-print button{background:#8e0c1c;color:#fff;border:0;border-radius:9px;padding:9px 16px;font:600 13px inherit;cursor:pointer}` +
+      `.a4-inv{box-shadow:0 16px 40px rgba(0,0,0,.45)}` +
+      `@media print{html,body{width:210mm;height:297mm;padding:0;margin:0;background:#fff}.no-print{display:none!important}.a4-inv{width:210mm!important;min-height:297mm!important;margin:0!important;box-shadow:none!important}}` +
+    `</style></head><body>` +
+      `<div class="no-print"><span><b>Mivora Full A4 Invoice</b> · ${id}</span><button onclick="window.print()">Print / Save as PDF</button></div>` +
+      invH(o, true) +
+    `</body></html>`
   );
 }
 
@@ -660,31 +691,6 @@ function lblH(o, forHalfA4 = false) {
   );
 }
 
-// Build Full A4 Invoice OR Single Half-A4 Label HTML
-function buildPrintableDoc(id, type) {
-  const o = S.O.find((x) => x.id === id);
-  if (!o) return "";
-
-  if (type === "lbl") {
-    return buildBulkLabelsDoc([id], false);
-  }
-
-  return (
-    `<!doctype html><html><head><meta charset="utf-8"><title>Invoice ${id}</title>` +
-    `<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Pinyon+Script&display=swap" rel="stylesheet">` +
-    `<style>` +
-      `@page{size:A4 portrait;margin:10mm}` +
-      `*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}` +
-      `body{margin:0;padding:12px;background:#ece6df;font-family:'Plus Jakarta Sans',system-ui,sans-serif}` +
-      `.no-print{max-width:190mm;margin:0 auto 12px;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#23181b;color:#f6efe4;border-radius:10px;font-size:13px}` +
-      `.no-print button{background:#6A040F;color:#fff;border:0;border-radius:8px;padding:8px 14px;font:600 13px inherit;cursor:pointer}` +
-      `@media print{body{background:#fff;padding:0}.no-print{display:none!important}}` +
-    `</style></head><body>` +
-      `<div class="no-print"><span><b>Mivora A4 Invoice</b> · ${id}</span><button onclick="window.print()">Print / Save as PDF</button></div>` +
-      invH(o, true) +
-    `</body></html>`
-  );
-}
 
 // Build Combined A4 Courier Labels Sheet (Exact 2 Labels per A4 Page with Cut Line)
 function buildBulkLabelsDoc(codes, withToolbar = true) {
@@ -837,8 +843,8 @@ function invM(id) {
         `<div class="ord-stage">` +
           `<div class="ord-stage-bar">` +
             `<span class="tabs">` +
-              `<span class="${isInv ? "on" : ""}" onclick="switchDocTab('${o.id}','inv')">Invoice Preview (A4)</span>` +
-              `<span class="${!isInv ? "on" : ""}" onclick="switchDocTab('${o.id}','lbl')">Courier Label (½ A4)</span>` +
+              `<span class="${isInv ? "on" : ""}" onclick="switchDocTab('${o.id}','inv')">Invoice Preview</span>` +
+              `<span class="${!isInv ? "on" : ""}" onclick="switchDocTab('${o.id}','lbl')">Courier Label</span>` +
             `</span>` +
             `<button type="button" class="btn sm" onclick="printDoc('${o.id}','${isInv ? "inv" : "lbl"}')">Print ${isInv ? "A4 Invoice" : "Half-A4 Label"}</button>` +
           `</div>` +

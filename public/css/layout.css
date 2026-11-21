@@ -12,6 +12,7 @@
 aside {
   position: sticky;
   top: 14px;
+  align-self: start;
   height: calc(100vh - 28px);
   padding: 18px 12px;
   display: flex;
@@ -23,10 +24,54 @@ aside {
   transition: padding 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.logo { text-align: center; padding: 4px 0 16px; color: var(--ac); text-decoration: none; display: block; white-space: nowrap; }
+.logo {
+  text-align: center;
+  padding: 4px 0 16px;
+  color: var(--ac);
+  text-decoration: none;
+  display: block;
+  white-space: nowrap;
+}
 .logo b { display: block; font: 400 40px/1 "Pinyon Script", cursive; }
 .logo small { font-size: 8.5px; letter-spacing: 0.32em; font-weight: 500; }
-.logo .mono { display: none; font: 400 38px/1 "Pinyon Script", cursive; font-style: normal; }
+
+/* Theme-Aware Custom Logo Switching + Safe Text Fallback */
+.logo-full .lg-img {
+  display: none;
+  max-width: 164px;
+  max-height: 54px;
+  width: auto;
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+}
+.logo-full .lg-fb { display: none; }
+
+:root[data-wp="warm"] .logo-full .lg-warm { display: block; }
+:root[data-wp="dusk"] .logo-full .lg-dusk { display: block; }
+:root[data-wp="midnight"] .logo-full .lg-night { display: block; }
+
+:root[data-wp="warm"] .logo-full.fb-warm .lg-fb,
+:root[data-wp="dusk"] .logo-full.fb-dusk .lg-fb,
+:root[data-wp="midnight"] .logo-full.fb-night .lg-fb { display: block; }
+
+.logo-mini { display: none; }
+.logo-mini .lg-m {
+  display: none;
+  width: 38px;
+  height: 38px;
+  margin: 0 auto;
+  object-fit: contain;
+}
+.logo-mini .mono { display: none; font: 400 38px/1 "Pinyon Script", cursive; font-style: normal; }
+
+:root[data-wp="warm"] .logo-mini .lg-m-warm { display: block; }
+:root[data-wp="dusk"] .logo-mini .lg-m-dusk { display: block; }
+:root[data-wp="midnight"] .logo-mini .lg-m-night { display: block; }
+
+:root[data-wp="warm"] .logo-mini.fb-m-warm .mono,
+:root[data-wp="dusk"] .logo-mini.fb-m-dusk .mono,
+:root[data-wp="midnight"] .logo-mini.fb-m-night .mono { display: block; }
 
 aside nav { display: flex; flex-direction: column; gap: 6px; }
 
@@ -106,6 +151,14 @@ html.nh aside .logo .mono { display: block; }
 html.nh aside .wp-cycle { display: grid; }
 html.nh aside nav a { justify-content: center; padding: 11px 0; }
 html.nh aside nav a:hover:not(.on) { transform: scale(1.05); }
+
+html.nh aside .logo-full,
+html.nh aside nav a span,
+html.nh aside .wp-full {
+  display: none;
+}
+html.nh aside .logo-mini { display: block; }
+html.nh aside .wp-cycle { display: grid; }
 
 /* Sleek Glass Tooltip for Mini Sidebar icons & theme button */
 html.nh aside nav a::after,
@@ -403,11 +456,17 @@ header { view-transition-name: mv-topbar; }
 @keyframes vtOut { to { opacity: 0; transform: translateY(6px); } }
 @keyframes vtIn  { from { opacity: 0; } to { opacity: 1; } }
 
+.hdr-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 @media (max-width: 900px) {
   .app, html.nh .app { grid-template-columns: 68px minmax(0, 1fr); padding: 8px; gap: 8px; }
-  aside { padding: 12px 6px; }
-  aside .logo b, aside .logo small, aside nav a span, aside .wp-full { display: none; }
-  aside .logo .mono { display: block; }
+  aside { padding: 12px 6px; top: 8px; height: calc(100vh - 16px); }
+  aside .logo-full, aside nav a span, aside .wp-full { display: none; }
+  aside .logo-mini { display: block; }
   aside .wp-cycle { display: grid; }
   aside nav a { justify-content: center; padding: 10px 0; }
   .c2 { grid-template-columns: 1fr; }
@@ -420,14 +479,22 @@ header { view-transition-name: mv-topbar; }
   html.nh .app { padding-bottom: 20px; }
   aside { display: none; }
   #bn { display: flex; }
-  header { top: 8px; gap: 8px; padding: 8px 10px; }
-  header h1 { font-size: 24px; flex: 1 0 36%; }
+
+  /* Clean 3-Row Symmetrical Mobile Header */
+  header { top: 8px; gap: 8px; padding: 10px 12px; }
+  .nav-toggle { order: 1; width: 36px; height: 36px; }
+  header h1 { order: 2; font-size: 24px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #sy { display: none; }
+  .bell { order: 3; padding: 6px; }
+  .prof-wrap { order: 4; }
   .prof-meta, .prof-chev { display: none; }
   .prof-btn { padding: 3px; }
-  .sr { order: 5; flex: 1 1 100%; max-width: none; }
+
+  .hdr-acts { order: 5; flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hdr-acts .btn { width: 100%; padding: 9px 10px; font-size: 12.5px; }
+
+  .sr { order: 6; flex: 1 1 100%; max-width: none; }
   .sr kbd { display: none; }
-  header .btn { padding: 8px 10px; font-size: 12px; }
   input, select, textarea { font-size: 16px; }
   #toast { bottom: 88px; left: 14px; right: 14px; text-align: center; }
 }

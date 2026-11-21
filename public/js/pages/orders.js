@@ -62,7 +62,7 @@ function renderOrders() {
     ? `<div class="g inv-bar" style="border-color:var(--ac)">` +
         `<b>${SEL_ORD.size} order(s) selected · ${Math.ceil(SEL_ORD.size / 2)} A4 sheet(s)</b>` +
         `<span style="flex:1"></span>` +
-        `<button type="button" class="btn sm" onclick="printBulkLabels([...SEL_ORD])">Print Labels (2 / A4)</button>` +
+        `<button type="button" class="btn sm" onclick="printBulkLabels([...SEL_ORD])">Print Labels</button>` +
         `<button type="button" class="btn sm s" onclick="downloadBulkLabels([...SEL_ORD])">Download Combined Labels</button>` +
         `<button type="button" class="btn sm s" onclick="exportCourierCsv([...SEL_ORD])">Courier CSV</button>` +
         `<button type="button" class="btn sm s" onclick="SEL_ORD.clear();draw()">Clear</button>` +
