@@ -1,4 +1,4 @@
-// Mivora Studio v3.1 - Clean Production Modals
+// Mivora Studio v3.2 - Zero-Bug Production Modals
 
 const M = (h) => { $("#m").innerHTML = h; setTimeout(lbl); $("#m").classList.add("on"); };
 const cm = () => { $("#m").classList.remove("on"); $("#m").innerHTML = ""; };
@@ -63,7 +63,7 @@ async function doChangePwd() {
   }
 }
 
-/* ==================== CURVED COLOR & SIZE TAG PICKERS ==================== */
+/* ==================== SMART CATEGORY, FABRIC, COLOR & SIZE PICKERS ==================== */
 
 const TAG_STATE = {
   addCols: ["Black", "Ivory"],
@@ -76,32 +76,94 @@ const TAG_STATE = {
 };
 
 const PRESET_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Free"];
+const DEFAULT_CATS = ["Tops", "Dresses", "Frocks", "Pants", "Skirts", "Co-ord Sets", "Abayas", "Sarees", "Accessories"];
+const DEFAULT_FABRICS = ["Cotton", "Linen", "Silk", "Crepe", "Chiffon", "Rayon", "Satin", "Denim", "Jersey", "Velvet"];
 
-function renderColorTagPicker(stateKey, boxId, onUpdateFn) {
+function getCategoryList() {
+  const existing = [...new Set(S.P.map((p) => (p.cat || "").trim()).filter(Boolean))];
+  const seen = new Set(existing.map((c) => c.toLowerCase()));
+  const extra = DEFAULT_CATS.filter((c) => !seen.has(c.toLowerCase()));
+  return { existing, all: [...existing, ...extra] };
+}
+
+function getFabricList() {
+  const existing = [...new Set(S.P.map((p) => (p.fabric || "").trim()).filter(Boolean))];
+  const seen = new Set(existing.map((f) => f.toLowerCase()));
+  const extra = DEFAULT_FABRICS.filter((f) => !seen.has(f.toLowerCase()));
+  return [...existing, ...extra];
+}
+
+function renderSmartCombo(label, inputId, sugId, val, placeholder, kind) {
+  return (
+    `<label>${label}` +
+      `<div class="combo-wrap">` +
+        `<input id="${inputId}" type="text" value="${E(val)}" placeholder="${E(placeholder)}" autocomplete="off" ` +
+          `onfocus="showComboSug('${kind}','${inputId}','${sugId}',this.value)" ` +
+          `oninput="showComboSug('${kind}','${inputId}','${sugId}',this.value)">` +
+        `<svg class="combo-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>` +
+        `<div class="tag-sug" id="${sugId}"></div>` +
+      `</div>` +
+    `</label>`
+  );
+}
+
+function showComboSug(kind, inputId, sugId, query) {
+  const sug = document.getElementById(sugId);
+  if (!sug) return;
+  const q = String(query || "").trim().toLowerCase();
+  const list = kind === "cat" ? getCategoryList().all : getFabricList();
+  const matches = list.filter((item) => !q || item.toLowerCase().includes(q)).slice(0, 14);
+
+  let html = matches
+    .map((item) => `<button type="button" class="tag-sug-item" data-v="${E(item)}" onmousedown="event.preventDefault();pickComboVal('${inputId}','${sugId}',this.dataset.v)">${E(item)}</button>`)
+    .join("");
+
+  if (q && !matches.some((m) => m.toLowerCase() === q)) {
+    const cap = query.trim().replace(/\b\w/g, (ch) => ch.toUpperCase());
+    html = `<button type="button" class="tag-sug-item" data-v="${E(cap)}" onmousedown="event.preventDefault();pickComboVal('${inputId}','${sugId}',this.dataset.v)">+ Use "${E(cap)}"</button>` + html;
+  }
+
+  sug.innerHTML = html;
+  sug.classList.toggle("on", Boolean(html));
+}
+
+function pickComboVal(inputId, sugId, val) {
+  const inp = document.getElementById(inputId);
+  if (inp) inp.value = val;
+  const sug = document.getElementById(sugId);
+  if (sug) sug.classList.remove("on");
+}
+
+function runTagCb(cbKey) {
+  if (cbKey === "add") refreshAddProdUI();
+  else if (cbKey === "edit") refreshEditTagsUI();
+}
+
+function renderColorTagPicker(stateKey, boxId, cbKey) {
   const list = TAG_STATE[stateKey] || [];
   return (
     `<div class="tag-field" style="margin-bottom:0">` +
       `<div class="tag-head">` +
         `<span class="tag-head-lbl">Colorways</span>` +
         `<div class="tag-head-acts">` +
-          `<button type="button" class="tag-mini-btn" onclick="clearColorTags('${stateKey}','${boxId}',${onUpdateFn})">Clear all</button>` +
+          `<button type="button" class="tag-mini-btn" onclick="clearColorTags('${stateKey}','${boxId}','${cbKey}')">Clear all</button>` +
         `</div>` +
       `</div>` +
       `<div class="tag-box" onclick="this.querySelector('input').focus()">` +
         list.map((c) =>
-          `<span class="tag-pill"><i class="sw-dot" style="background:${colHex(c)}"></i>${E(c)}<button type="button" data-c="${E(c)}" onclick="event.stopPropagation();rmColorTag('${stateKey}',this.dataset.c,'${boxId}',${onUpdateFn})">×</button></span>`
+          `<span class="tag-pill"><i class="sw-dot" style="background:${colHex(c)}"></i>${E(c)}<button type="button" data-c="${E(c)}" onclick="event.stopPropagation();rmColorTag('${stateKey}',this.dataset.c,'${boxId}','${cbKey}')">×</button></span>`
         ).join("") +
         `<input class="tag-input" id="${boxId}_inp" placeholder="Type color (e.g. Red, Sage)…" autocomplete="off" ` +
-          `oninput="showColorSug('${stateKey}','${boxId}',this.value,${onUpdateFn})" ` +
-          `onfocus="showColorSug('${stateKey}','${boxId}',this.value,${onUpdateFn})" ` +
-          `onkeydown="handleColorTagKey(event,'${stateKey}','${boxId}',${onUpdateFn})">` +
+          `oninput="showColorSug('${stateKey}','${boxId}',this.value,'${cbKey}')" ` +
+          `onfocus="showColorSug('${stateKey}','${boxId}',this.value,'${cbKey}')" ` +
+          `onkeydown="handleColorTagKey(event,'${stateKey}','${boxId}','${cbKey}')">` +
       `</div>` +
       `<div class="tag-sug" id="${boxId}_sug"></div>` +
     `</div>`
   );
 }
 
-function showColorSug(stateKey, boxId, query, onUpdateFn) {
+function showColorSug(stateKey, boxId, query, cbKey) {
   const sug = document.getElementById(boxId + "_sug");
   if (!sug) return;
   const q = String(query || "").trim().toLowerCase();
@@ -109,12 +171,12 @@ function showColorSug(stateKey, boxId, query, onUpdateFn) {
   const matches = COLOR_LIST.filter(([name]) => !existing.has(name.toLowerCase()) && (!q || name.toLowerCase().includes(q))).slice(0, 14);
 
   let html = matches
-    .map(([name, hex]) => `<button type="button" class="tag-sug-item" data-c="${E(name)}" onmousedown="event.preventDefault();addColorTag('${stateKey}',this.dataset.c,'${boxId}',${onUpdateFn})"><i style="background:${hex}"></i>${E(name)}</button>`)
+    .map(([name, hex]) => `<button type="button" class="tag-sug-item" data-c="${E(name)}" onmousedown="event.preventDefault();addColorTag('${stateKey}',this.dataset.c,'${boxId}','${cbKey}')"><i style="background:${hex}"></i>${E(name)}</button>`)
     .join("");
 
   if (q && !existing.has(q) && !matches.some(([n]) => n.toLowerCase() === q)) {
     const cap = query.trim().replace(/\b\w/g, (ch) => ch.toUpperCase());
-    html = `<button type="button" class="tag-sug-item" data-c="${E(cap)}" onmousedown="event.preventDefault();addColorTag('${stateKey}',this.dataset.c,'${boxId}',${onUpdateFn})"><i style="background:${colHex(cap)}"></i>+ Add "${E(cap)}"</button>` + html;
+    html = `<button type="button" class="tag-sug-item" data-c="${E(cap)}" onmousedown="event.preventDefault();addColorTag('${stateKey}',this.dataset.c,'${boxId}','${cbKey}')"><i style="background:${colHex(cap)}"></i>+ Add "${E(cap)}"</button>` + html;
   }
 
   sug.innerHTML = html;
@@ -125,45 +187,45 @@ function hideAllTagSugs() {
   document.querySelectorAll(".tag-sug.on").forEach((el) => el.classList.remove("on"));
 }
 document.addEventListener("click", (e) => {
-  if (!e.target.closest(".tag-field")) hideAllTagSugs();
+  if (!e.target.closest(".tag-field") && !e.target.closest(".combo-wrap")) hideAllTagSugs();
 });
 
-function handleColorTagKey(e, stateKey, boxId, onUpdateFn) {
+function handleColorTagKey(e, stateKey, boxId, cbKey) {
   if (e.key === "Enter" || e.key === ",") {
     e.preventDefault();
     const val = e.target.value.replace(/,/g, "").trim();
-    if (val) addColorTag(stateKey, val, boxId, onUpdateFn);
+    if (val) addColorTag(stateKey, val, boxId, cbKey);
   } else if (e.key === "Backspace" && !e.target.value && TAG_STATE[stateKey].length) {
     TAG_STATE[stateKey].pop();
-    if (typeof onUpdateFn === "function") onUpdateFn();
+    runTagCb(cbKey);
   }
 }
 
-function addColorTag(stateKey, rawName, boxId, onUpdateFn) {
+function addColorTag(stateKey, rawName, boxId, cbKey) {
   const clean = String(rawName || "").trim();
   if (!clean) return;
   const formatted = clean.replace(/\b\w/g, (ch) => ch.toUpperCase());
   const exists = TAG_STATE[stateKey].some((x) => x.toLowerCase() === formatted.toLowerCase());
   if (!exists) TAG_STATE[stateKey].push(formatted);
   hideAllTagSugs();
-  if (typeof onUpdateFn === "function") onUpdateFn();
+  runTagCb(cbKey);
   const inp = document.getElementById(boxId + "_inp");
   if (inp) { inp.value = ""; inp.focus(); }
 }
 
-function rmColorTag(stateKey, color, boxId, onUpdateFn) {
+function rmColorTag(stateKey, color, boxId, cbKey) {
   TAG_STATE[stateKey] = TAG_STATE[stateKey].filter((x) => x !== color);
   if (stateKey === "addCols" && TAG_STATE.addPhotos[color]) delete TAG_STATE.addPhotos[color];
-  if (typeof onUpdateFn === "function") onUpdateFn();
+  runTagCb(cbKey);
 }
 
-function clearColorTags(stateKey, boxId, onUpdateFn) {
+function clearColorTags(stateKey, boxId, cbKey) {
   TAG_STATE[stateKey] = [];
   if (stateKey === "addCols") TAG_STATE.addPhotos = {};
-  if (typeof onUpdateFn === "function") onUpdateFn();
+  runTagCb(cbKey);
 }
 
-function renderSizeTagPicker(stateKey, boxId, onUpdateFn) {
+function renderSizeTagPicker(stateKey, boxId, cbKey) {
   const list = TAG_STATE[stateKey] || [];
   return (
     `<div class="tag-field" style="margin-bottom:0">` +
@@ -172,41 +234,41 @@ function renderSizeTagPicker(stateKey, boxId, onUpdateFn) {
         `<div class="tag-head-acts">` +
           PRESET_SIZES.map((sz) => {
             const on = list.includes(sz);
-            return `<button type="button" class="tag-mini-btn ${on ? "on" : ""}" data-s="${E(sz)}" onclick="tgSizeTag('${stateKey}',this.dataset.s,${onUpdateFn})">${E(sz)}</button>`;
+            return `<button type="button" class="tag-mini-btn ${on ? "on" : ""}" data-s="${E(sz)}" onclick="tgSizeTag('${stateKey}',this.dataset.s,'${cbKey}')">${E(sz)}</button>`;
           }).join("") +
-          `<button type="button" class="tag-mini-btn" onclick="clearSizeTags('${stateKey}',${onUpdateFn})">Clear</button>` +
+          `<button type="button" class="tag-mini-btn" onclick="clearSizeTags('${stateKey}','${cbKey}')">Clear</button>` +
         `</div>` +
       `</div>` +
       `<div class="tag-box" onclick="this.querySelector('input').focus()">` +
         list.map((s) =>
-          `<span class="tag-pill">${E(s)}<button type="button" data-s="${E(s)}" onclick="event.stopPropagation();tgSizeTag('${stateKey}',this.dataset.s,${onUpdateFn})">×</button></span>`
+          `<span class="tag-pill">${E(s)}<button type="button" data-s="${E(s)}" onclick="event.stopPropagation();tgSizeTag('${stateKey}',this.dataset.s,'${cbKey}')">×</button></span>`
         ).join("") +
-        `<input class="tag-input" id="${boxId}_inp" placeholder="Custom size (e.g. 28, 30) & Enter…" onkeydown="handleSizeTagKey(event,'${stateKey}',${onUpdateFn})">` +
+        `<input class="tag-input" id="${boxId}_inp" placeholder="Custom size (e.g. 28, 30) & Enter…" onkeydown="handleSizeTagKey(event,'${stateKey}','${cbKey}')">` +
       `</div>` +
     `</div>`
   );
 }
 
-function tgSizeTag(stateKey, sz, onUpdateFn) {
+function tgSizeTag(stateKey, sz, cbKey) {
   const list = TAG_STATE[stateKey];
   const idx = list.indexOf(sz);
   if (idx >= 0) list.splice(idx, 1);
   else list.push(sz);
-  if (typeof onUpdateFn === "function") onUpdateFn();
+  runTagCb(cbKey);
 }
 
-function clearSizeTags(stateKey, onUpdateFn) {
+function clearSizeTags(stateKey, cbKey) {
   TAG_STATE[stateKey] = [];
-  if (typeof onUpdateFn === "function") onUpdateFn();
+  runTagCb(cbKey);
 }
 
-function handleSizeTagKey(e, stateKey, onUpdateFn) {
+function handleSizeTagKey(e, stateKey, cbKey) {
   if (e.key === "Enter" || e.key === ",") {
     e.preventDefault();
     const val = e.target.value.replace(/,/g, "").trim();
     if (val && !TAG_STATE[stateKey].includes(val)) {
       TAG_STATE[stateKey].push(val);
-      if (typeof onUpdateFn === "function") onUpdateFn();
+      runTagCb(cbKey);
     }
     e.target.value = "";
   }
@@ -219,6 +281,8 @@ function prdM() {
   TAG_STATE.addSizes = ["S", "M", "L"];
   TAG_STATE.addPhotos = {};
 
+  const defaultCat = getCategoryList().existing[0] || "Tops";
+
   M(
     `<div class="g mb prd-modal">` +
       `<div class="prd-head">` +
@@ -227,26 +291,28 @@ function prdM() {
       `</div>` +
 
       `<div class="prd-body">` +
-        // Left Column: Details, Pricing & Sizes
         `<div class="prd-col">` +
           `<div class="prd-sec-title"><span>Product Details</span><span id="addMarginPill" class="pill" style="display:none"></span></div>` +
           `<label>Product Name<input id="a1" type="text" placeholder="e.g. Linen Wrap Frock"></label>` +
           `<div class="prd-row2">` +
-            `<label>Category<input id="a2" type="text" value="Tops" placeholder="Tops, Dresses…"></label>` +
-            `<label>Low-Stock Alert<input id="a5" type="number" min="0" value="10"></label>` +
+            renderSmartCombo("Category", "a2", "addCatSug", defaultCat, "Select or type category…", "cat") +
+            renderSmartCombo("Fabric / Material", "aFab", "addFabSug", "", "e.g. Linen, Cotton…", "fab") +
           `</div>` +
           `<div class="prd-row2">` +
             `<label>Cost Price (${E(S.cur || "LKR")})<input id="a3" type="number" min="0" placeholder="0" oninput="updAddMargin()"></label>` +
             `<label>Selling Price (${E(S.cur || "LKR")})<input id="a4" type="number" min="0" placeholder="0" oninput="updAddMargin()"></label>` +
+          `</div>` +
+          `<div class="prd-row2">` +
+            `<label>Low-Stock Alert<input id="a5" type="number" min="0" value="10"></label>` +
+            `<label>Style / Care Notes<input id="aDesc" type="text" placeholder="e.g. Regular fit, dry clean"></label>` +
           `</div>` +
           `<div style="height:1px;background:var(--gb);margin:2px 0"></div>` +
           `<div id="addSizeWrap"></div>` +
           `<div id="addQtyWrap"></div>` +
         `</div>` +
 
-        // Right Column: Colorways & Color-wise Photos
         `<div class="prd-col">` +
-          `<div class="prd-sec-title"><span>Colorways &amp; Media</span><small class="mu" id="addColCount"></small></div>` +
+          `<div class="prd-sec-title"><span>Colorways &amp; Photos</span><small class="mu" id="addColCount"></small></div>` +
           `<div id="addColWrap"></div>` +
           `<div id="addPhotoWrap"></div>` +
         `</div>` +
@@ -290,8 +356,8 @@ function refreshAddProdUI() {
   });
 
   if ($("#addColCount")) $("#addColCount").textContent = `${TAG_STATE.addCols.length} color(s)`;
-  cw.innerHTML = renderColorTagPicker("addCols", "addCol", "refreshAddProdUI");
-  sw.innerHTML = renderSizeTagPicker("addSizes", "addSz", "refreshAddProdUI");
+  cw.innerHTML = renderColorTagPicker("addCols", "addCol", "add");
+  sw.innerHTML = renderSizeTagPicker("addSizes", "addSz", "add");
 
   pw.innerHTML = TAG_STATE.addCols.length
     ? `<div class="tag-head-lbl" style="margin-top:4px">Photos by Colorway</div><div class="cphoto-list">` +
@@ -359,6 +425,8 @@ async function addP() {
       body: JSON.stringify({
         name: v("a1").trim(),
         cat: v("a2").trim() || "Tops",
+        fabric: v("aFab").trim(),
+        desc: v("aDesc").trim(),
         cost: Number(v("a3")) || 0,
         price: Number(v("a4")) || 0,
         thr: Number(v("a5")) || 10,
@@ -368,14 +436,13 @@ async function addP() {
       }),
     });
 
-    // Upload per-color photos individually via apiCall (supports FormData natively)
     const totalPhotos = TAG_STATE.addCols.reduce((sum, c) => sum + (TAG_STATE.addPhotos[c]?.length || 0), 0);
     let done = 0;
     for (const c of TAG_STATE.addCols) {
       const photos = TAG_STATE.addPhotos[c] || [];
       for (const item of photos) {
         done += 1;
-        if (btn) btn.textContent = `Uploading photo ${done}/${totalPhotos}…`;
+        if (btn) btn.textContent = `Uploading ${done}/${totalPhotos}…`;
         const fd = new FormData();
         fd.append("color", c);
         fd.append("image", item.file);
@@ -393,7 +460,7 @@ async function addP() {
   }
 }
 
-/* ==================== PRODUCT STUDIO / MATRIX & PHOTO SLIDER MODAL ==================== */
+/* ==================== PRODUCT STUDIO / CLEAN CARD MATRIX & PHOTO SLIDER ==================== */
 
 function mxM(id, keepColor = null) {
   const p = pr(id);
@@ -430,9 +497,9 @@ function renderMxModal(p) {
   const activeSizes = pSizes(p);
 
   M(
-    `<div class="g mb" style="width:min(700px,100%)">` +
+    `<div class="g mb" style="width:min(740px,96vw)">` +
       `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">` +
-        `<div><h2 style="margin:0;font:600 26px/1 'Cormorant Garamond',serif">${E(p.name)}</h2><small class="mu">${E(p.sku)} · ${E(p.cat)}</small></div>` +
+        `<div><h2 style="margin:0;font:600 26px/1 'Cormorant Garamond',serif">${E(p.name)}</h2><small class="mu">${E(p.sku)} · ${E(p.cat)}${p.fabric ? " · " + E(p.fabric) : ""}</small></div>` +
         `<button type="button" class="btn sm s" onclick="cm()">Close ✕</button>` +
       `</div>` +
 
@@ -460,29 +527,52 @@ function renderMxModal(p) {
         `</div>` +
       `</div>` +
 
+      // Details Form
       `<div class="fr">` +
         fld("Name", "e1", "text", p.name) +
-        fld("Category", "e2", "text", p.cat) +
-        (adm ? fld("Cost", "e3", "number", p.cost) : "") +
-        fld("Price", "e4", "number", p.price) +
-        fld("Alert", "e5", "number", p.thr) +
+        renderSmartCombo("Category", "e2", "edCatSug", p.cat, "Select or type category…", "cat") +
+        renderSmartCombo("Fabric / Material", "eFab", "edFabSug", p.fabric || "", "e.g. Linen, Cotton…", "fab") +
+        fld("Low-Stock Alert", "e5", "number", p.thr) +
+        (adm ? fld("Cost Price", "e3", "number", p.cost) : "") +
+        fld("Selling Price", "e4", "number", p.price) +
       `</div>` +
+      `<div style="margin-bottom:10px">${fld("Style / Care Notes", "eDesc", "text", p.desc || "")}</div>` +
+
       `<div style="display:grid;gap:10px;margin:10px 0 14px">` +
         `<div id="editColWrap"></div>` +
         `<div id="editSizeWrap"></div>` +
       `</div>` +
 
-      `<div class="sc" style="margin-bottom:14px"><table><tr><th>Color${activeSizes.map((s) => `<th>${E(s)}`).join("")}<th>Total</tr>${(p.cols || [])
-        .map(
-          (c) =>
-            `<tr><td><span style="display:inline-flex;align-items:center;gap:8px"><i class="sw" style="background:${colHex(c)}"></i><b>${E(c)}</b></span>` +
-            activeSizes.map((s) => {
-              const q = p.v[c + "|" + s] || 0;
-              return `<td><div style="display:flex;gap:4px;align-items:center"><button type="button" class="btn sm s" data-c="${E(c)}" data-s="${E(s)}" onclick="adj(${p.id},this.dataset.c,this.dataset.s,-1)">−</button><b style="min-width:18px;text-align:center">${q}</b><button type="button" class="btn sm s" data-c="${E(c)}" data-s="${E(s)}" onclick="adj(${p.id},this.dataset.c,this.dataset.s,1)">+</button></div>`;
-            }).join("") +
-            `<td><b>${activeSizes.reduce((a, s) => a + (p.v[c + "|" + s] || 0), 0)}</b></tr>`
-        )
-        .join("")}</table></div>` +
+      // Clean Color-Grouped Stock Matrix (No clipping, no confusion)
+      `<div class="prd-sec-title" style="margin-bottom:8px"><span>Stock by Color &amp; Size</span><span>Total: ${tot(p)} units</span></div>` +
+      `<div class="stk-cards">` +
+        (p.cols || []).map((c) => {
+          const colTot = activeSizes.reduce((a, s) => a + (p.v[c + "|" + s] || 0), 0);
+          return (
+            `<div class="stk-card">` +
+              `<div class="stk-card-head">` +
+                `<span class="stk-card-color"><i class="sw" style="background:${colHex(c)}"></i>${E(c)}</span>` +
+                `<span class="pill">${colTot} units</span>` +
+              `</div>` +
+              `<div class="stk-grid">` +
+                activeSizes.map((s) => {
+                  const q = p.v[c + "|" + s] || 0;
+                  return (
+                    `<div class="stk-cell">` +
+                      `<span class="stk-cell-sz">${E(s)}</span>` +
+                      `<div class="stk-ctrl">` +
+                        `<button type="button" data-c="${E(c)}" data-s="${E(s)}" onclick="adj(${p.id},this.dataset.c,this.dataset.s,-1)">−</button>` +
+                        `<input type="number" min="0" value="${q}" data-c="${E(c)}" data-s="${E(s)}" data-old="${q}" onchange="setStockExact(${p.id},this.dataset.c,this.dataset.s,this.value,this.dataset.old)">` +
+                        `<button type="button" data-c="${E(c)}" data-s="${E(s)}" onclick="adj(${p.id},this.dataset.c,this.dataset.s,1)">+</button>` +
+                      `</div>` +
+                    `</div>`
+                  );
+                }).join("") +
+              `</div>` +
+            `</div>`
+          );
+        }).join("") +
+      `</div>` +
 
       `<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between">` +
         `<div style="display:flex;gap:8px;flex-wrap:wrap">` +
@@ -501,8 +591,8 @@ function renderMxModal(p) {
 function refreshEditTagsUI() {
   const cw = $("#editColWrap");
   const sw = $("#editSizeWrap");
-  if (cw) cw.innerHTML = renderColorTagPicker("editCols", "edCol", "refreshEditTagsUI");
-  if (sw) sw.innerHTML = renderSizeTagPicker("editSizes", "edSz", "refreshEditTagsUI");
+  if (cw) cw.innerHTML = renderColorTagPicker("editCols", "edCol", "edit");
+  if (sw) sw.innerHTML = renderSizeTagPicker("editSizes", "edSz", "edit");
 }
 
 function mxPickColor(id, color) {
@@ -570,6 +660,8 @@ async function saveProdEdit(id) {
   const body = {
     name: v("e1").trim(),
     cat: v("e2").trim(),
+    fabric: v("eFab").trim(),
+    desc: v("eDesc").trim(),
     price: Number(v("e4")) || 0,
     thr: Number(v("e5")) || 0,
     colors: TAG_STATE.editCols,
@@ -585,6 +677,13 @@ async function saveProdEdit(id) {
   } catch (err) {
     showAlert(err.message, { title: "Save Failed", type: "er" });
   }
+}
+
+async function setStockExact(id, c, s, newVal, oldVal) {
+  const target = Math.max(0, Math.floor(Number(newVal) || 0));
+  const delta = target - (Number(oldVal) || 0);
+  if (!delta) return;
+  await adj(id, c, s, delta);
 }
 
 async function adj(id, c, s, d) {

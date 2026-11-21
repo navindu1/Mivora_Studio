@@ -159,6 +159,8 @@ router.get("/bootstrap", requireApiAuth, async (req, res) => {
       name: p.name,
       cat: p.cat,
       sku: p.sku,
+      fabric: p.fabric || "",
+      desc: p.description || "",
       cost: isAdminUser ? Number(p.cost) : 0,
       price: Number(p.price),
       thr: Number(p.thr),
@@ -295,7 +297,7 @@ router.post("/products", requireApiAuth, uploadProductImage.single("image"), asy
   const client = await pool.connect();
   let uploadedUrl = null;
   try {
-    const { name, cat, cost, price, thr, colors, sizesList, sizes } = req.body;
+    const { name, cat, fabric, desc, cost, price, thr, colors, sizesList, sizes } = req.body;
     if (!name || !name.trim()) return res.status(400).json({ error: "Product name required" });
 
     const colorList = normalizeList(colors, ["Black"]);
@@ -311,10 +313,11 @@ router.post("/products", requireApiAuth, uploadProductImage.single("image"), asy
     const sku = `MV-${prefix}${101 + maxRes.rows[0].max_id}`;
 
     const ins = await client.query(
-      `INSERT INTO products (name, cat, sku, cost, price, thr, colors_json, sizes_json, image_url, color_images_json)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9, $10::jsonb) RETURNING id`,
+      `INSERT INTO products (name, cat, sku, fabric, description, cost, price, thr, colors_json, sizes_json, image_url, color_images_json)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12::jsonb) RETURNING id`,
       [
         name.trim(), (cat || "General").trim(), sku,
+        String(fabric || "").trim(), String(desc || "").trim(),
         Math.max(0, Number(cost) || 0), Math.max(0, Number(price) || 0),
         Math.max(0, Number(thr) || 10),
         JSON.stringify(colorList), JSON.stringify(activeSizes),
@@ -366,6 +369,8 @@ router.patch("/products/:id", requireApiAuth, uploadProductImage.single("image")
 
     if (req.body.name !== undefined && req.body.name.trim()) add("name", req.body.name.trim());
     if (req.body.cat !== undefined && req.body.cat.trim()) add("cat", req.body.cat.trim());
+    if (req.body.fabric !== undefined) add("fabric", String(req.body.fabric || "").trim());
+    if (req.body.desc !== undefined) add("description", String(req.body.desc || "").trim());
     if (req.body.cost !== undefined && isAdminUser) add("cost", Math.max(0, Number(req.body.cost) || 0));
     if (req.body.price !== undefined) add("price", Math.max(0, Number(req.body.price) || 0));
     if (req.body.thr !== undefined) add("thr", Math.max(0, Number(req.body.thr) || 0));
