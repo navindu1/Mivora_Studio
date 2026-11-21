@@ -982,3 +982,146 @@ table .mv-sel-btn,
   place-items: center;
   cursor: pointer;
 }
+
+/* ==================== SWATCH OVERLAP FIX ==================== */
+.swatches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 4px 2px;
+  margin-top: 2px;
+}
+.sw {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22);
+  flex-shrink: 0;
+}
+:root[data-wp="warm"] .sw {
+  border-color: rgba(58, 10, 16, 0.22);
+}
+.sw.sw-btn {
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.sw.sw-btn:hover {
+  transform: scale(1.1);
+}
+.sw.sw-btn.on {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ac);
+}
+
+/* ==================== 2-COLUMN ADD PRODUCT STUDIO MODAL ==================== */
+.mb.prd-modal {
+  width: min(880px, 96vw);
+  max-height: 90vh;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.prd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--gb);
+  flex-shrink: 0;
+}
+.prd-head h2 {
+  margin: 0;
+  font: 600 26px/1 "Cormorant Garamond", serif;
+}
+.prd-body {
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+.prd-col {
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.prd-col:first-child {
+  border-right: 1px solid var(--gb);
+}
+.prd-sec-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mu);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.prd-col label {
+  font-size: 11.5px;
+  color: var(--mu);
+  font-weight: 600;
+  display: grid;
+  gap: 4px;
+}
+.prd-row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.prd-qty-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 8px;
+}
+.prd-qty-grid label {
+  background: var(--in);
+  border: 1px solid var(--gb);
+  border-radius: 12px;
+  padding: 7px 8px;
+  text-align: center;
+}
+.prd-qty-grid input {
+  text-align: center;
+  padding: 5px 4px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+.prd-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--gb);
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+}
+
+@media (max-width: 780px) {
+  .mb.prd-modal {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 24px 24px 0 0;
+  }
+  .prd-body {
+    grid-template-columns: 1fr;
+  }
+  .prd-col {
+    padding: 16px;
+  }
+  .prd-col:first-child {
+    border-right: 0;
+    border-bottom: 1px solid var(--gb);
+  }
+  .prd-foot {
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+}

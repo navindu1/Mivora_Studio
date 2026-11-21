@@ -1,8 +1,8 @@
-// Mivora Studio v2.5 - Complete Production Modals
+// Mivora Studio v3.1 - Clean Production Modals
 
 const M = (h) => { $("#m").innerHTML = h; setTimeout(lbl); $("#m").classList.add("on"); };
-const cm = () => $("#m").classList.remove("on");
-const v = (i) => $("#" + i).value;
+const cm = () => { $("#m").classList.remove("on"); $("#m").innerHTML = ""; };
+const v = (i) => ($("#" + i) ? $("#" + i).value : "");
 const pop = (l, i, o, ex = "") => `<label>${l}<select id="${i}" ${ex}>${o}</select></label>`;
 const opts = (a) => a.map((x) => `<option>${E(x)}</option>`).join("");
 const popt = () => S.P.filter((p) => !p.arch).map((p) => `<option value="${p.id}">${E(p.name)}</option>`).join("");
@@ -10,7 +10,7 @@ const fld = (l, i, t = "text", val = "") => `<label>${l}<input id="${i}" type="$
 const pwFld = (l, i, ph = "••••••••") =>
   `<label>${l}<div class="pw-wrap"><input id="${i}" type="password" placeholder="${E(ph)}"><button type="button" class="pw-eye" onclick="tgPw(this)" aria-label="Show password">${EYE_OPEN_SVG}</button></div></label>`;
 const mdl = (t, b, ok, okLabel = "Save") =>
-  M(`<div class="g mb"><h2 style="margin-top:0">${t}</h2>${b}<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn s" onclick="cm()">Cancel</button><button class="btn" onclick="${ok}">${okLabel}</button></div></div>`);
+  M(`<div class="g mb"><h2 style="margin-top:0">${t}</h2>${b}<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" class="btn s" onclick="cm()">Cancel</button><button type="button" class="btn" onclick="${ok}">${okLabel}</button></div></div>`);
 
 /* ==================== NOTIFICATIONS ==================== */
 
@@ -20,11 +20,11 @@ function ntf() {
   const cd = S.O.filter(cod);
   M(
     `<div class="g mb"><h2 style="margin-top:0">Notifications</h2>` +
-      L.map((p) => `<div class="rw"><span>${E(p.name)}<br><small class="mu">${pst(p)[0]} · ${tot(p)} units left</small></span><button class="btn sm s" onclick="cm();stkM()">Restock</button></div>`).join("") +
+      L.map((p) => `<div class="rw"><span>${E(p.name)}<br><small class="mu">${pst(p)[0]} · ${tot(p)} units left</small></span><button type="button" class="btn sm s" onclick="cm();stkM()">Restock</button></div>`).join("") +
       (pk.length ? `<div class="rw"><span>${pk.length} orders waiting to be packed</span><a class="btn sm s" href="/orders">Open</a></div>` : "") +
       (cd.length && isAdmin() ? `<div class="rw"><span>${cd.length} COD payments with couriers<br><small class="mu">${fm(cd.reduce((s, o) => s + ot(o), 0))}</small></span><a class="btn sm s" href="/finance">Settle</a></div>` : "") +
-      (!L.length && !pk.length && !cd.length ? `<p class="mu">Everything looks great! No pending alerts.</p>` : "") +
-      `<br><button class="btn s" onclick="cm()">Close</button></div>`
+      (!L.length && !pk.length && !cd.length ? `<p class="mu">No pending alerts.</p>` : "") +
+      `<br><button type="button" class="btn s" onclick="cm()">Close</button></div>`
   );
 }
 
@@ -57,13 +57,11 @@ async function doChangePwd() {
       body: JSON.stringify({ currentPassword: cur, newPassword: nw }),
     });
     cm();
-    toast("Password updated successfully!", "ok");
+    toast("Password updated", "ok");
   } catch (err) {
     showAlert(err.message, { title: "Password Change Failed", type: "er" });
   }
 }
-
-/* ==================== PRODUCTS (FULL EDIT + PHOTO + MATRIX) ==================== */
 
 /* ==================== CURVED COLOR & SIZE TAG PICKERS ==================== */
 
@@ -82,7 +80,7 @@ const PRESET_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Free"];
 function renderColorTagPicker(stateKey, boxId, onUpdateFn) {
   const list = TAG_STATE[stateKey] || [];
   return (
-    `<div class="tag-field">` +
+    `<div class="tag-field" style="margin-bottom:0">` +
       `<div class="tag-head">` +
         `<span class="tag-head-lbl">Colorways</span>` +
         `<div class="tag-head-acts">` +
@@ -165,11 +163,10 @@ function clearColorTags(stateKey, boxId, onUpdateFn) {
   if (typeof onUpdateFn === "function") onUpdateFn();
 }
 
-/* --- Curved Size Tag Picker --- */
 function renderSizeTagPicker(stateKey, boxId, onUpdateFn) {
   const list = TAG_STATE[stateKey] || [];
   return (
-    `<div class="tag-field">` +
+    `<div class="tag-field" style="margin-bottom:0">` +
       `<div class="tag-head">` +
         `<span class="tag-head-lbl">Available Sizes</span>` +
         `<div class="tag-head-acts">` +
@@ -215,23 +212,68 @@ function handleSizeTagKey(e, stateKey, onUpdateFn) {
   }
 }
 
-/* ==================== ADD PRODUCT MODAL ==================== */
+/* ==================== 2-COLUMN ADD PRODUCT STUDIO MODAL ==================== */
 
 function prdM() {
   TAG_STATE.addCols = ["Black", "Ivory"];
   TAG_STATE.addSizes = ["S", "M", "L"];
   TAG_STATE.addPhotos = {};
 
-  mdl(
-    "Add Product",
-    `<div class="fr">${fld("Product Name", "a1")}${fld("Category", "a2", "text", "Tops")}${fld("Cost Price", "a3", "number")}${fld("Selling Price", "a4", "number")}${fld("Low-Stock Alert", "a5", "number", 10)}</div>` +
-      `<div id="addColWrap"></div>` +
-      `<div id="addPhotoWrap"></div>` +
-      `<div id="addSizeWrap"></div>` +
-      `<div id="addQtyWrap"></div>`,
-    "addP()"
+  M(
+    `<div class="g mb prd-modal">` +
+      `<div class="prd-head">` +
+        `<div><h2>Add Product</h2></div>` +
+        `<button type="button" class="btn sm s" onclick="cm()">Close ✕</button>` +
+      `</div>` +
+
+      `<div class="prd-body">` +
+        // Left Column: Details, Pricing & Sizes
+        `<div class="prd-col">` +
+          `<div class="prd-sec-title"><span>Product Details</span><span id="addMarginPill" class="pill" style="display:none"></span></div>` +
+          `<label>Product Name<input id="a1" type="text" placeholder="e.g. Linen Wrap Frock"></label>` +
+          `<div class="prd-row2">` +
+            `<label>Category<input id="a2" type="text" value="Tops" placeholder="Tops, Dresses…"></label>` +
+            `<label>Low-Stock Alert<input id="a5" type="number" min="0" value="10"></label>` +
+          `</div>` +
+          `<div class="prd-row2">` +
+            `<label>Cost Price (${E(S.cur || "LKR")})<input id="a3" type="number" min="0" placeholder="0" oninput="updAddMargin()"></label>` +
+            `<label>Selling Price (${E(S.cur || "LKR")})<input id="a4" type="number" min="0" placeholder="0" oninput="updAddMargin()"></label>` +
+          `</div>` +
+          `<div style="height:1px;background:var(--gb);margin:2px 0"></div>` +
+          `<div id="addSizeWrap"></div>` +
+          `<div id="addQtyWrap"></div>` +
+        `</div>` +
+
+        // Right Column: Colorways & Color-wise Photos
+        `<div class="prd-col">` +
+          `<div class="prd-sec-title"><span>Colorways &amp; Media</span><small class="mu" id="addColCount"></small></div>` +
+          `<div id="addColWrap"></div>` +
+          `<div id="addPhotoWrap"></div>` +
+        `</div>` +
+      `</div>` +
+
+      `<div class="prd-foot">` +
+        `<button type="button" class="btn s" onclick="cm()">Cancel</button>` +
+        `<button type="button" class="btn" id="addProdBtn" onclick="addP()">Save Product</button>` +
+      `</div>` +
+    `</div>`
   );
   refreshAddProdUI();
+}
+
+function updAddMargin() {
+  const pill = $("#addMarginPill");
+  if (!pill) return;
+  const cost = Number(v("a3")) || 0;
+  const price = Number(v("a4")) || 0;
+  if (price > 0) {
+    const pct = Math.round(((price - cost) / price) * 100);
+    pill.textContent = `${pct}% margin`;
+    pill.className = `pill ${pct >= 20 ? "ok" : pct >= 0 ? "wn" : "er"}`;
+    pill.style.display = "";
+  } else {
+    pill.style.display = "none";
+  }
 }
 
 function refreshAddProdUI() {
@@ -241,25 +283,27 @@ function refreshAddProdUI() {
   const qw = $("#addQtyWrap");
   if (!cw) return;
 
-  // Preserve typed starting qty values
   const prevQty = {};
   TAG_STATE.addSizes.forEach((s) => {
     const el = document.getElementById("z_" + encodeURIComponent(s));
     if (el) prevQty[s] = el.value;
   });
 
+  if ($("#addColCount")) $("#addColCount").textContent = `${TAG_STATE.addCols.length} color(s)`;
   cw.innerHTML = renderColorTagPicker("addCols", "addCol", "refreshAddProdUI");
   sw.innerHTML = renderSizeTagPicker("addSizes", "addSz", "refreshAddProdUI");
 
   pw.innerHTML = TAG_STATE.addCols.length
-    ? `<small class="mu" style="font-weight:600">Photos by Colorway</small><div class="cphoto-list">` +
+    ? `<div class="tag-head-lbl" style="margin-top:4px">Photos by Colorway</div><div class="cphoto-list">` +
         TAG_STATE.addCols.map((c, idx) => {
           const arr = TAG_STATE.addPhotos[c] || [];
           return (
             `<div class="cphoto-row">` +
               `<span class="tag-pill" style="margin:0"><i class="sw-dot" style="background:${colHex(c)}"></i>${E(c)}</span>` +
               `<div class="cphoto-thumbs">` +
-                arr.map((it, pIdx) => `<div class="cphoto-th"><img src="${it.preview}"><button type="button" data-c="${E(c)}" onclick="rmQueuedAddPhoto(this.dataset.c,${pIdx})">×</button></div>`).join("") +
+                (arr.length
+                  ? arr.map((it, pIdx) => `<div class="cphoto-th"><img src="${it.preview}"><button type="button" data-c="${E(c)}" onclick="rmQueuedAddPhoto(this.dataset.c,${pIdx})">×</button></div>`).join("")
+                  : `<small class="mu" style="font-size:11.5px">No photo</small>`) +
               `</div>` +
               `<input type="file" accept="image/*" multiple id="ap_${idx}" style="display:none" data-c="${E(c)}" onchange="queueAddPhotos(this.dataset.c,this)">` +
               `<button type="button" class="btn sm s" onclick="$('#ap_${idx}').click()">+ Photo</button>` +
@@ -267,12 +311,12 @@ function refreshAddProdUI() {
           );
         }).join("") +
       `</div>`
-    : "";
+    : `<p class="mu" style="font-size:12px;margin:4px 0">Add a colorway above to attach photos.</p>`;
 
   qw.innerHTML = TAG_STATE.addSizes.length
-    ? `<small class="mu" style="font-weight:600">Starting Stock per Size</small>` +
-      `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;margin:6px 0 12px">` +
-      TAG_STATE.addSizes.map((s) => `<label class="mu">${E(s)}<input type="number" min="0" id="z_${encodeURIComponent(s)}" value="${prevQty[s] ?? 3}"></label>`).join("") +
+    ? `<div class="tag-head-lbl" style="margin-bottom:6px">Starting Stock per Size</div>` +
+      `<div class="prd-qty-grid">` +
+      TAG_STATE.addSizes.map((s) => `<label>${E(s)}<input type="number" min="0" id="z_${encodeURIComponent(s)}" value="${prevQty[s] ?? 3}"></label>`).join("") +
       `</div>`
     : "";
 }
@@ -306,6 +350,9 @@ async function addP() {
     sizesQty[s] = el ? Number(el.value) || 0 : 0;
   });
 
+  const btn = $("#addProdBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "Saving…"; }
+
   try {
     const created = await apiCall("/api/products", {
       method: "POST",
@@ -321,14 +368,18 @@ async function addP() {
       }),
     });
 
-    // Upload per-color photos individually (safe under Vercel 4.5MB limit)
+    // Upload per-color photos individually via apiCall (supports FormData natively)
+    const totalPhotos = TAG_STATE.addCols.reduce((sum, c) => sum + (TAG_STATE.addPhotos[c]?.length || 0), 0);
+    let done = 0;
     for (const c of TAG_STATE.addCols) {
       const photos = TAG_STATE.addPhotos[c] || [];
       for (const item of photos) {
+        done += 1;
+        if (btn) btn.textContent = `Uploading photo ${done}/${totalPhotos}…`;
         const fd = new FormData();
         fd.append("color", c);
         fd.append("image", item.file);
-        await apiFormCall(`/api/products/${created.id}/photos`, "POST", fd);
+        await apiCall(`/api/products/${created.id}/photos`, { method: "POST", body: fd });
         if (item.preview) URL.revokeObjectURL(item.preview);
       }
     }
@@ -337,6 +388,7 @@ async function addP() {
     toast("Product added", "ok");
     await refreshData();
   } catch (err) {
+    if (btn) { btn.disabled = false; btn.textContent = "Save Product"; }
     showAlert(err.message, { title: "Could Not Add Product", type: "er" });
   }
 }
@@ -378,13 +430,12 @@ function renderMxModal(p) {
   const activeSizes = pSizes(p);
 
   M(
-    `<div class="g mb" style="width:min(680px,100%)">` +
-      `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">` +
-        `<div><h2 style="margin:0">${E(p.name)}</h2><small class="mu">${E(p.sku)} · ${E(p.cat)}</small></div>` +
+    `<div class="g mb" style="width:min(700px,100%)">` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">` +
+        `<div><h2 style="margin:0;font:600 26px/1 'Cormorant Garamond',serif">${E(p.name)}</h2><small class="mu">${E(p.sku)} · ${E(p.cat)}</small></div>` +
         `<button type="button" class="btn sm s" onclick="cm()">Close ✕</button>` +
       `</div>` +
 
-      // Interactive Photo Gallery & Slider
       `<div class="mx-gal" style="${galBg}">` +
         galMedia +
         (showArrows
@@ -409,7 +460,6 @@ function renderMxModal(p) {
         `</div>` +
       `</div>` +
 
-      // Edit Product Fields
       `<div class="fr">` +
         fld("Name", "e1", "text", p.name) +
         fld("Category", "e2", "text", p.cat) +
@@ -417,14 +467,15 @@ function renderMxModal(p) {
         fld("Price", "e4", "number", p.price) +
         fld("Alert", "e5", "number", p.thr) +
       `</div>` +
-      `<div id="editColWrap"></div>` +
-      `<div id="editSizeWrap"></div>` +
+      `<div style="display:grid;gap:10px;margin:10px 0 14px">` +
+        `<div id="editColWrap"></div>` +
+        `<div id="editSizeWrap"></div>` +
+      `</div>` +
 
-      // Stock Matrix (Only Active Sizes!)
-      `<div class="sc" style="margin-bottom:10px"><table><tr><th>Color${activeSizes.map((s) => `<th>${E(s)}`).join("")}<th>Total</tr>${(p.cols || [])
+      `<div class="sc" style="margin-bottom:14px"><table><tr><th>Color${activeSizes.map((s) => `<th>${E(s)}`).join("")}<th>Total</tr>${(p.cols || [])
         .map(
           (c) =>
-            `<tr><td><span style="display:inline-flex;align-items:center;gap:6px"><i class="sw" style="background:${colHex(c)}"></i><b>${E(c)}</b></span>` +
+            `<tr><td><span style="display:inline-flex;align-items:center;gap:8px"><i class="sw" style="background:${colHex(c)}"></i><b>${E(c)}</b></span>` +
             activeSizes.map((s) => {
               const q = p.v[c + "|" + s] || 0;
               return `<td><div style="display:flex;gap:4px;align-items:center"><button type="button" class="btn sm s" data-c="${E(c)}" data-s="${E(s)}" onclick="adj(${p.id},this.dataset.c,this.dataset.s,-1)">−</button><b style="min-width:18px;text-align:center">${q}</b><button type="button" class="btn sm s" data-c="${E(c)}" data-s="${E(s)}" onclick="adj(${p.id},this.dataset.c,this.dataset.s,1)">+</button></div>`;
@@ -467,7 +518,7 @@ function mxSlide(id, dir) {
   const curImgs = pColorImgs(p, TAG_STATE.mxColor);
   const curUrl = curImgs[TAG_STATE.mxIdx];
   let gIdx = slides.findIndex((s) => s.color === TAG_STATE.mxColor && s.url === curUrl);
-  if (gIdx < 0) gIdx = 0;
+  if (gIdx < 0) gIdx = dir > 0 ? -1 : 0;
   const next = slides[(gIdx + dir + slides.length) % slides.length];
   TAG_STATE.mxColor = next.color;
   TAG_STATE.mxIdx = Math.max(0, pColorImgs(p, next.color).indexOf(next.url));
@@ -485,7 +536,7 @@ async function uploadMxPhotos(id, input) {
       const fd = new FormData();
       fd.append("color", color);
       fd.append("image", file);
-      await apiFormCall(`/api/products/${id}/photos`, "POST", fd);
+      await apiCall(`/api/products/${id}/photos`, { method: "POST", body: fd });
     }
     toast("Photo added", "ok");
     await refreshData();
@@ -549,70 +600,15 @@ async function adj(id, c, s, d) {
   }
 }
 
-
-
-async function saveProdDetails(id) {
-  const payload = {
-    name: v("ep_name").trim(),
-    cat: v("ep_cat").trim(),
-    price: +v("ep_price") || 0,
-    thr: +v("ep_thr") || 0,
-    colors: v("ep_cols"),
-  };
-  if (isAdmin() && $("#ep_cost")) payload.cost = +v("ep_cost") || 0;
-  if (!payload.name) return showAlert("Product name cannot be empty.", { title: "Invalid Name", type: "wn" });
-
+async function archP(id, archived) {
   try {
-    await apiCall(`/api/products/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
-    toast("Product details saved!", "ok");
-    await refreshData();
-    mxM(id);
-  } catch (err) {
-    showAlert(err.message, { title: "Update Failed", type: "er" });
-  }
-}
-
-async function matrixEdit(id, color, size, newVal, oldVal) {
-  const delta = Number(newVal) - Number(oldVal);
-  if (!delta) return;
-  try {
-    await apiCall(`/api/products/${id}/stock`, { method: "POST", body: JSON.stringify({ color, size, delta, note: "Matrix edit" }) });
-    toast("Stock updated", "ok");
-    await refreshData();
-    mxM(id);
-  } catch (err) {
-    showAlert(err.message, { title: "Update Failed", type: "er" });
-  }
-}
-
-async function updateProd(id, patch) {
-  try {
-    await apiCall(`/api/products/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
-    toast("Product updated", "ok");
+    await apiCall(`/api/products/${id}`, { method: "PATCH", body: JSON.stringify({ archived: Boolean(archived) }) });
+    cm();
+    toast(archived ? "Product archived" : "Product restored", "ok");
     await refreshData();
   } catch (err) {
     showAlert(err.message, { title: "Update Failed", type: "er" });
   }
-}
-
-async function uploadProdPhoto(id, file) {
-  if (!file) return;
-  const fd = new FormData();
-  fd.append("image", file);
-  try {
-    await apiCall(`/api/products/${id}`, { method: "PATCH", body: fd });
-    toast("Photo updated", "ok");
-    await refreshData();
-    mxM(id);
-  } catch (err) {
-    showAlert(err.message, { title: "Upload Failed", type: "er" });
-  }
-}
-
-async function arP(id) {
-  const p = pr(id);
-  await updateProd(id, { archived: !p.arch });
-  cm();
 }
 
 async function delP(id) {
@@ -636,8 +632,8 @@ async function delP(id) {
 
 function stkM() {
   if (!S.P.some((p) => !p.arch)) {
-    return showAlert("You need at least one active product before adjusting stock.", {
-      title: "Add a Product First",
+    return showAlert("Add an active product first.", {
+      title: "No Active Products",
       type: "wn",
       actionText: "+ Add Product",
       onAction: () => prdM(),
@@ -652,6 +648,13 @@ function stkM() {
   rf();
 }
 
+function rf() {
+  const p = pr(+v("r1"));
+  if (!p) return;
+  $("#r2").innerHTML = opts(p.cols);
+  $("#r3").innerHTML = opts(pSizes(p));
+  syncSelects();
+}
 
 async function doRs() {
   try {
@@ -684,7 +687,6 @@ function checkRepeatCustomer(rawPhone) {
     return;
   }
 
-  // Auto-fill empty fields cleanly
   if ($("#o1") && !$("#o1").value.trim()) $("#o1").value = match.n || "";
   if ($("#o2") && !$("#o2").value.trim()) $("#o2").value = match.ph || "";
   if ($("#o12") && !$("#o12").value.trim()) $("#o12").value = match.wa || match.ph || "";
@@ -710,8 +712,8 @@ function fillCustomerFromMatch(ph) {
 
 function ordM() {
   if (!S.P.some((p) => !p.arch)) {
-    return showAlert("Add at least one product to your inventory before creating a new order.", {
-      title: "Add a Product First",
+    return showAlert("Add a product before creating an order.", {
+      title: "No Products",
       type: "wn",
       actionText: "+ Add Product",
       onAction: () => prdM(),
@@ -729,18 +731,10 @@ function ordM() {
       `<div class="fr">${fld("Customer Name", "o1")}${pop("Channel", "o4", opts(CH))}</div>` +
       `${fld("Delivery Address", "o3")}` +
       `<div class="fr">${pop("Payment", "o5", opts(["COD", "Bank Transfer", "Card/BNPL"]))}${pop("Product", "o6", popt(), 'onchange="of()"')}${pop("Colorway", "o7", "")}${pop("Size", "o8", opts(SZ))}${fld("Qty", "o9", "number", 1)}${fld("Delivery fee", "o10", "number", 350)}${fld("Discount", "o11", "number", 0)}</div>` +
-      `<button type="button" class="btn s sm" onclick="addI()">+ Add item to order</button><div id="oi" style="margin:10px 0"></div>`,
+      `<button type="button" class="btn s sm" onclick="addI()">+ Add item</button><div id="oi" style="margin:10px 0"></div>`,
     "addO()"
   );
   of();
-}
-
-function rf() {
-  const p = pr(+v("r1"));
-  if (!p) return;
-  $("#r2").innerHTML = opts(p.cols);
-  $("#r3").innerHTML = opts(pSizes(p));
-  syncSelects();
 }
 
 function of() {
@@ -751,27 +745,12 @@ function of() {
   syncSelects();
 }
 
-function exchRefresh(code) {
-  const o = S.O.find((x) => x.id === code);
-  if (!o) return;
-  const item = o.items[+v("ex_item")];
-  const prod = pr(item.p);
-  const cols = prod.cols && prod.cols.length ? prod.cols : [item.c];
-  const sizes = pSizes(prod);
-  $("#ex_col").innerHTML = opts(cols);
-  $("#ex_sz").innerHTML = opts(sizes.includes(item.s) ? sizes : [item.s, ...sizes]);
-  $("#ex_col").value = item.c;
-  $("#ex_sz").value = item.s;
-  syncSelects();
-  exchShowStock(code);
-}
-
 function renderOrderItems() {
   const el = $("#oi");
   if (!el) return;
   el.innerHTML = OI.map(
     (i, idx) =>
-      `<div class="rw"><span>${E(pr(i.p).name)} · ${i.s}/${E(i.c)} ×${i.q}</span><span><b>${fm(i.pr * i.q)}</b> <button type="button" class="btn sm s" onclick="rmOrderItem(${idx})">✕</button></span></div>`
+      `<div class="rw"><span>${E(pr(i.p).name)} · ${E(i.s)}/${E(i.c)} ×${i.q}</span><span><b>${fm(i.pr * i.q)}</b> <button type="button" class="btn sm s" onclick="rmOrderItem(${idx})">✕</button></span></div>`
   ).join("");
 }
 
@@ -817,7 +796,7 @@ async function addO() {
     });
     OI = [];
     cm();
-    toast(`Order ${res.order_code} created!`, "ok");
+    toast(`Order ${res.order_code} created`, "ok");
     await refreshData();
     invM(res.order_code);
   } catch (err) {
@@ -860,7 +839,7 @@ async function saveOrdEdit(code) {
         disc: +v("eo_disc") || 0,
       }),
     });
-    toast(`Order ${code} updated!`, "ok");
+    toast(`Order ${code} updated`, "ok");
     await refreshData();
     invM(code);
   } catch (err) {
@@ -873,7 +852,7 @@ async function mv(code, newStatus) {
   if (!o || o.st === newStatus) return;
   let restock = false;
   if (newStatus === 5 && !o.rs) {
-    restock = await showConfirm("This order was marked as Returned. Restock these items back into inventory?", {
+    restock = await showConfirm("Restock these returned items back into inventory?", {
       title: "Restock Returned Items?",
       confirmText: "Yes, Restock",
       cancelText: "No, Keep Out",
@@ -892,7 +871,7 @@ async function mv(code, newStatus) {
       const waUrl = updatedOrder ? buildStatusWhatsAppUrl(updatedOrder, newStatus) : "";
       if (waUrl) {
         const sendWa = await showConfirm(`Order ${code} is now ${ST[newStatus]}. Send a WhatsApp update to ${updatedOrder.cust}?`, {
-          title: "Notify Customer on WhatsApp",
+          title: "Notify Customer",
           confirmText: "Send WhatsApp",
           cancelText: "Skip",
         });
@@ -926,7 +905,6 @@ async function patchOrder(code, data, reopen) {
     showAlert(err.message, { title: "Update Failed", type: "er" });
   }
 }
-
 
 async function delOrder(code) {
   const ok = await showConfirm(`Delete order ${code} permanently? Stock will not be restored.`, {
@@ -1079,7 +1057,6 @@ function buildPrintableDoc(id, type) {
   );
 }
 
-// Half-A4 (A5 Landscape) Courier Label — fits 2 per A4 sheet cleanly
 function lblH(o, forHalfA4 = false) {
   const s = sh();
   const seedStr = (o.trk || o.id) + o.id;
@@ -1090,7 +1067,6 @@ function lblH(o, forHalfA4 = false) {
 
   return (
     `<div style="${boxStyle}">` +
-      // Top Sender + Courier Header
       `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid #000;padding-bottom:8px">` +
         `<div>` +
           `<div style="font-size:10px;letter-spacing:0.12em;font-weight:700;color:#444">FROM</div>` +
@@ -1104,7 +1080,6 @@ function lblH(o, forHalfA4 = false) {
         `</div>` +
       `</div>` +
 
-      // Middle Recipient + COD Box
       `<div style="display:grid;grid-template-columns:1.45fr 1fr;gap:14px;align-items:stretch;padding:6px 0">` +
         `<div>` +
           `<div style="font-size:10px;letter-spacing:0.12em;font-weight:700;color:#444">DELIVER TO</div>` +
@@ -1119,7 +1094,6 @@ function lblH(o, forHalfA4 = false) {
         `</div>` +
       `</div>` +
 
-      // Bottom Items + Barcode Strip
       `<div style="border-top:2px solid #000;padding-top:8px;display:flex;justify-content:space-between;align-items:flex-end;gap:14px">` +
         `<div style="font-size:12px;line-height:1.45;flex:1">` +
           `<div style="font-size:9.5px;letter-spacing:0.1em;font-weight:700;color:#444;margin-bottom:2px">PACKAGE CONTENTS</div>` +
@@ -1134,8 +1108,6 @@ function lblH(o, forHalfA4 = false) {
   );
 }
 
-
-// Build Combined A4 Courier Labels Sheet (Exact 2 Labels per A4 Page with Cut Line)
 function buildBulkLabelsDoc(codes, withToolbar = true) {
   const list = S.O.filter((o) => codes.includes(o.id));
   if (!list.length) return "";
@@ -1224,7 +1196,7 @@ function downloadBulkLabels(codes) {
   const html = buildBulkLabelsDoc(codes, true);
   const sheetCount = Math.ceil(codes.length / 2);
   downloadFile(`mivora-labels-combined-${TD}.html`, html, "text/html");
-  toast(`Downloaded ${codes.length} label(s) combined on ${sheetCount} A4 sheet(s)`, "ok");
+  toast(`Downloaded ${codes.length} label(s) on ${sheetCount} A4 sheet(s)`, "ok");
 }
 
 function switchDocTab(id, tab) {
@@ -1303,7 +1275,7 @@ function invM(id) {
 async function settle(code) {
   try {
     await apiCall("/api/orders/settle-cod", { method: "POST", body: JSON.stringify({ code: code || null }) });
-    toast(code ? `COD settled for ${code}` : "All COD settled!", "ok");
+    toast(code ? `COD settled for ${code}` : "All COD settled", "ok");
     await refreshData();
   } catch (err) {
     showAlert(err.message, { title: "Settlement Failed", type: "er" });
@@ -1329,7 +1301,7 @@ function drw(ph) {
   const c = cl().find((x) => x.ph === ph);
   if (!c) return;
   $("#dr").innerHTML =
-    `<button class="btn s sm" onclick="$('#dr').classList.remove('on')">Close ✕</button>` +
+    `<button type="button" class="btn s sm" onclick="$('#dr').classList.remove('on')">Close ✕</button>` +
     `<h2>${E(c.n)}</h2><div class="mu">${c.ph} · ${E(c.city)}</div>` +
     `<p>${c.vip ? '<span class="pill ok">VIP / Repeat</span> ' : ""}${c.risk ? '<span class="pill er">High Return Risk</span>' : ""}</p>` +
     `<h3>Order history</h3>` +
@@ -1342,7 +1314,7 @@ async function saveNote(phone, note) {
   try {
     await apiCall(`/api/notes/${encodeURIComponent(phone)}`, { method: "PUT", body: JSON.stringify({ note }) });
     S.notes[phone] = note;
-    toast("Customer note saved", "ok");
+    toast("Note saved", "ok");
   } catch (err) {
     showAlert(err.message, { title: "Save Failed", type: "er" });
   }
@@ -1365,7 +1337,7 @@ async function addS() {
 }
 
 async function delSup(id) {
-  const ok = await showConfirm("Delete this supplier? (Suppliers with existing purchase batches cannot be deleted.)", {
+  const ok = await showConfirm("Delete this supplier?", {
     title: "Delete Supplier",
     confirmText: "Delete",
     danger: true,
@@ -1382,8 +1354,8 @@ async function delSup(id) {
 
 function bM() {
   if (!S.sup.length) {
-    return showAlert("Add at least one supplier before creating a purchase batch.", {
-      title: "Add a Supplier First",
+    return showAlert("Add a supplier first.", {
+      title: "No Suppliers",
       type: "wn",
       actionText: "+ Add Supplier",
       onAction: () => supM(),
@@ -1391,8 +1363,8 @@ function bM() {
     });
   }
   if (!S.P.some((p) => !p.arch)) {
-    return showAlert("Add at least one product before creating a purchase batch.", {
-      title: "Add a Product First",
+    return showAlert("Add a product first.", {
+      title: "No Products",
       type: "wn",
       actionText: "+ Add Product",
       onAction: () => prdM(),
@@ -1401,24 +1373,13 @@ function bM() {
   }
   mdl(
     "New Purchase Batch",
-    `<div class="fr">${pop("Supplier", "b1", S.sup.map((s) => `<option value="${s.id}">${E(s.name)}</option>`).join(""))}${pop("Product", "b6", popt(), 'onchange="bf()"')}${pop("Colorway", "b7", "")}${fld("Total cost", "b3", "number")}${fld("Advance paid", "b4", "number", 0)}${fld("Expected date", "b5", "date", dd(7))}</div>` +
-      `<small class="mu">Pieces per size</small><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 12px">${SZ.map((s) => `<label class="mu">${s}<input type="number" min="0" id="y${s}" value="0"></label>`).join("")}</div>`,
-    "addB()"
-  );
-  bf();
-}
-
-function batM() {
-  if (!S.sup.length) return showAlert("Add a supplier first.", { title: "No Suppliers", type: "wn" });
-  if (!S.P.length) return showAlert("Add a product first.", { title: "No Products", type: "wn" });
-  mdl(
-    "New Purchase Batch",
-    `<div class="fr">${pop("Supplier", "b1", S.sup.map((s) => `<option value="${s.id}">${E(s.name)}</option>`).join(""))}${pop("Product", "b2", popt(), 'onchange="bf()"')}${pop("Color", "b3", "")}${fld("Total Cost", "b4", "number")}${fld("Advance Paid", "b5", "number", 0)}${fld("ETA", "b6", "date", dd(5))}</div>` +
+    `<div class="fr">${pop("Supplier", "b1", S.sup.map((s) => `<option value="${s.id}">${E(s.name)}</option>`).join(""))}${pop("Product", "b2", popt(), 'onchange="bf()"')}${pop("Colorway", "b3", "")}${fld("Total Cost", "b4", "number")}${fld("Advance Paid", "b5", "number", 0)}${fld("ETA", "b6", "date", dd(5))}</div>` +
       `<div id="batSizesWrap"></div>`,
     "addB()"
   );
   bf();
 }
+const batM = bM;
 
 function bf() {
   const p = pr(+v("b2"));
@@ -1427,9 +1388,9 @@ function bf() {
   const sw = $("#batSizesWrap");
   if (sw) {
     sw.innerHTML =
-      `<small class="mu" style="font-weight:600">Quantity by Size</small>` +
-      `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;margin:6px 0 12px">` +
-      pSizes(p).map((s) => `<label class="mu">${E(s)}<input type="number" min="0" id="bs_${encodeURIComponent(s)}" value="0"></label>`).join("") +
+      `<div class="tag-head-lbl" style="margin-bottom:6px">Quantity by Size</div>` +
+      `<div class="prd-qty-grid">` +
+      pSizes(p).map((s) => `<label>${E(s)}<input type="number" min="0" id="bs_${encodeURIComponent(s)}" value="0"></label>`).join("") +
       `</div>`;
   }
   syncSelects();
@@ -1464,27 +1425,11 @@ async function addB() {
   }
 }
 
-async function addB() {
-  const sizes = {};
-  SZ.forEach((s) => { const n = +v("y" + s) || 0; if (n) sizes[s] = n; });
-  try {
-    await apiCall("/api/batches", {
-      method: "POST",
-      body: JSON.stringify({ supplier_id: +v("b1"), product_id: +v("b6"), color: v("b7"), sizes, cost: +v("b3") || 0, adv: +v("b4") || 0, eta: v("b5") }),
-    });
-    cm();
-    toast("Purchase batch created", "ok");
-    await refreshData();
-  } catch (err) {
-    showAlert(err.message, { title: "Batch Creation Failed", type: "er" });
-  }
-}
-
 async function bst(dbId, val) {
   const b = S.B.find((x) => x.dbId === dbId);
   let updateCost = false;
   if (val === "Received" && b && !b.rcv && b.cost > 0) {
-    updateCost = await showConfirm("Mark batch as received and also update the product's unit cost price from this batch?", {
+    updateCost = await showConfirm("Also update the product's unit cost price from this batch?", {
       title: "Update Product Cost?",
       confirmText: "Yes, Update Cost",
       cancelText: "Keep Current Cost",
@@ -1526,20 +1471,32 @@ async function evMv(id, d) {
   }
 }
 
+async function evDel(id) {
+  const ok = await showConfirm("Delete this scheduled event?", { title: "Delete Event", confirmText: "Delete", danger: true });
+  if (!ok) return;
+  try {
+    await apiCall(`/api/events/${id}`, { method: "DELETE" });
+    toast("Event deleted", "ok");
+    await refreshData();
+  } catch (err) {
+    showAlert(err.message, { title: "Delete Failed", type: "er" });
+  }
+}
+
 function evEditM(id) {
   const e = S.ev.find((x) => x.id == id);
   if (!e) return;
   M(
     `<div class="g mb">` +
-      `<h2 style="margin-top:0">Edit Scheduled Event</h2>` +
+      `<h2 style="margin-top:0">Edit Event</h2>` +
       `<div class="fr">` +
         fld("Title", "ep_t", "text", e.t) +
         pop("Type", "ep_ty", Object.keys(EVC).map((k) => `<option ${k === e.ty ? "selected" : ""}>${E(k)}</option>`).join("")) +
         fld("Date", "ep_d", "date", e.d) +
       `</div>` +
       `<div style="display:flex;justify-content:space-between;gap:8px;margin-top:14px">` +
-        `<button type="button" class="btn s er" onclick="cm();evDel(${e.id})">Delete Event</button>` +
-        `<div style="display:flex;gap:8px"><button type="button" class="btn s" onclick="cm()">Cancel</button><button type="button" class="btn" onclick="saveEvEdit(${e.id})">Save Changes</button></div>` +
+        `<button type="button" class="btn s er" onclick="cm();evDel(${e.id})">Delete</button>` +
+        `<div style="display:flex;gap:8px"><button type="button" class="btn s" onclick="cm()">Cancel</button><button type="button" class="btn" onclick="saveEvEdit(${e.id})">Save</button></div>` +
       `</div>` +
     `</div>`
   );
@@ -1577,7 +1534,7 @@ async function addUser() {
   try {
     await apiCall("/api/users", { method: "POST", body: JSON.stringify({ name: v("nu1"), email: v("nu2"), password: v("nu3"), role: v("nu4") }) });
     cm();
-    toast("Team member added!", "ok");
+    toast("Team member added", "ok");
     await refreshData();
   } catch (err) {
     showAlert(err.message, { title: "Could Not Add User", type: "er" });
@@ -1597,6 +1554,38 @@ async function delUser(id) {
     await refreshData();
   } catch (err) {
     showAlert(err.message, { title: "Remove Failed", type: "er" });
+  }
+}
+
+function editUserM(id) {
+  const u = S.users.find((x) => x.id === id);
+  if (!u) return;
+  mdl(
+    `Edit Team Member`,
+    `<div class="fr">` +
+      fld("Full Name", "eu_name", "text", u.name) +
+      pop("Role", "eu_role", `<option value="staff" ${u.role === "staff" ? "selected" : ""}>Staff</option><option value="admin" ${u.role === "admin" ? "selected" : ""}>Admin</option>`) +
+      `</div>` +
+      pwFld("Reset Password (leave blank to keep current)", "eu_pass", "Optional new password (min 6 chars)"),
+    `saveUserEdit(${u.id})`,
+    "Save Changes"
+  );
+}
+
+async function saveUserEdit(id) {
+  const payload = { name: v("eu_name").trim(), role: v("eu_role") };
+  const pass = v("eu_pass");
+  if (pass) {
+    if (pass.length < 6) return showAlert("New password must be at least 6 characters.", { title: "Password Too Short", type: "wn" });
+    payload.password = pass;
+  }
+  try {
+    await apiCall(`/api/users/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+    cm();
+    toast("Team member updated", "ok");
+    await refreshData();
+  } catch (err) {
+    showAlert(err.message, { title: "Update Failed", type: "er" });
   }
 }
 
@@ -1629,51 +1618,18 @@ async function fresh() {
   }
 }
 
-function editUserM(id) {
-  const u = S.users.find((x) => x.id === id);
-  if (!u) return;
-  mdl(
-    `Edit Team Member`,
-    `<div class="fr">` +
-      fld("Full Name", "eu_name", "text", u.name) +
-      pop("Role", "eu_role", `<option value="staff" ${u.role === "staff" ? "selected" : ""}>Staff</option><option value="admin" ${u.role === "admin" ? "selected" : ""}>Admin</option>`) +
-      `</div>` +
-      pwFld("Reset Password (leave blank to keep current)", "eu_pass", "Optional new password (min 6 chars)"),
-    `saveUserEdit(${u.id})`,
-    "Save Changes"
-  );
-}
-
-async function saveUserEdit(id) {
-  const payload = { name: v("eu_name").trim(), role: v("eu_role") };
-  const pass = v("eu_pass");
-  if (pass) {
-    if (pass.length < 6) return showAlert("New password must be at least 6 characters.", { title: "Password Too Short", type: "wn" });
-    payload.password = pass;
-  }
-  try {
-    await apiCall(`/api/users/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
-    cm();
-    toast("Team member updated!", "ok");
-    await refreshData();
-  } catch (err) {
-    showAlert(err.message, { title: "Update Failed", type: "er" });
-  }
-}
-
 /* ==================== SIZE / COLOR EXCHANGE ==================== */
 
 function exchM(code) {
   const o = S.O.find((x) => x.id === code);
   if (!o || !o.items.length) return;
   const itemOpts = o.items
-    .map((i, idx) => `<option value="${idx}">${E(i.name || pr(i.p).name)} — Current: ${E(i.c)} / ${E(i.s)} (×${i.q})</option>`)
+    .map((i, idx) => `<option value="${idx}">${E(i.name || pr(i.p).name)} — ${E(i.c)} / ${E(i.s)} (×${i.q})</option>`)
     .join("");
 
   mdl(
     `Size / Color Exchange · ${o.id}`,
-    `<p class="mu" style="margin:0 0 10px;font-size:12.5px">The current item will be returned to stock and the new size/color will be deducted automatically.</p>` +
-      `<div class="fr" style="grid-template-columns:1fr">${pop("Select Order Item", "ex_item", itemOpts, `onchange="exchRefresh('${o.id}')"`)}</div>` +
+    `<div class="fr" style="grid-template-columns:1fr">${pop("Order Item", "ex_item", itemOpts, `onchange="exchRefresh('${o.id}')"`)}</div>` +
       `<div class="fr">${pop("New Colorway", "ex_col", "", `onchange="exchShowStock('${o.id}')"`)} ${pop("New Size", "ex_sz", opts(SZ), `onchange="exchShowStock('${o.id}')"`)}</div>` +
       `<div id="ex_stk" class="mu" style="font-size:12px;margin-top:4px"></div>`,
     `doExchange('${o.id}')`,
@@ -1687,9 +1643,13 @@ function exchRefresh(code) {
   if (!o) return;
   const item = o.items[+v("ex_item")];
   const prod = pr(item.p);
-  $("#ex_col").innerHTML = opts(prod.cols && prod.cols.length ? prod.cols : [item.c]);
+  const cols = prod.cols && prod.cols.length ? prod.cols : [item.c];
+  const sizes = pSizes(prod);
+  $("#ex_col").innerHTML = opts(cols);
+  $("#ex_sz").innerHTML = opts(sizes.includes(item.s) ? sizes : [item.s, ...sizes]);
   $("#ex_col").value = item.c;
   $("#ex_sz").value = item.s;
+  syncSelects();
   exchShowStock(code);
 }
 
@@ -1706,10 +1666,10 @@ function exchShowStock(code) {
   if (el) {
     el.innerHTML =
       c === item.c && s === item.s
-        ? `<span class="wn">Choose a different color or size to exchange.</span>`
+        ? `<span class="wn">Select a different color or size.</span>`
         : ok
-        ? `<span class="ok">Available in stock: <b>${have}</b> unit(s) (needs ${item.q}).</span>`
-        : `<span class="er">Insufficient stock: only <b>${have}</b> unit(s) available (needs ${item.q}).</span>`;
+        ? `<span class="ok">In stock: <b>${have}</b> unit(s) (needs ${item.q}).</span>`
+        : `<span class="er">Insufficient stock: <b>${have}</b> unit(s) available (needs ${item.q}).</span>`;
   }
 }
 
@@ -1735,39 +1695,10 @@ async function doExchange(code) {
 function copyTrackLink(code) {
   const url = `${window.location.origin}/track?code=${encodeURIComponent(code)}`;
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(url).then(() => toast("Tracking link copied!", "ok"));
+    navigator.clipboard.writeText(url).then(() => toast("Tracking link copied", "ok"));
   } else {
     showAlert(url, { title: "Public Tracking Link", type: "ok" });
   }
-}
-
-/* ==================== BULK COURIER LABELS PRINT & COURIER CSV ==================== */
-
-function printBulkLabels(codes) {
-  const list = S.O.filter((o) => codes.includes(o.id));
-  if (!list.length) return showAlert("Select at least one order first.", { title: "No Orders Selected", type: "wn" });
-
-  const pages = list
-    .map((o, idx) => `<div style="${idx < list.length - 1 ? "page-break-after:always;break-after:page;" : ""}padding:8px;display:flex;justify-content:center">${lblH(o)}</div>`)
-    .join("");
-
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Bulk Labels (${list.length})</title><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet"><style>@page{size:100mm 150mm;margin:4mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:#fff}</style></head><body>${pages}</body></html>`;
-
-  let frame = $("#mvPrintFrame");
-  if (frame) frame.remove();
-  frame = document.createElement("iframe");
-  frame.id = "mvPrintFrame";
-  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
-  document.body.appendChild(frame);
-  frame.contentDocument.open();
-  frame.contentDocument.write(html);
-  frame.contentDocument.close();
-  frame.onload = () => {
-    setTimeout(() => {
-      frame.contentWindow.focus();
-      frame.contentWindow.print();
-    }, 400);
-  };
 }
 
 function exportCourierCsv(codes) {
