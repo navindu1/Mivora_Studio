@@ -300,7 +300,17 @@ router.post("/products", requireApiAuth, uploadProductImage.single("image"), asy
     const { name, cat, fabric, desc, cost, price, thr, colors, sizesList, sizes } = req.body;
     if (!name || !name.trim()) return res.status(400).json({ error: "Product name required" });
 
-    const colorList = normalizeList(colors, ["Black"]);
+    const rawCols = normalizeList(colors, ["Black"]);
+    const seenCol = new Set();
+    const colorList = [];
+    for (const c of rawCols) {
+      const cap = c.replace(/\b\w/g, (ch) => ch.toUpperCase());
+      if (!seenCol.has(cap.toLowerCase())) {
+        seenCol.add(cap.toLowerCase());
+        colorList.push(cap);
+      }
+    }
+
     const activeSizes = normalizeList(sizesList, ["S", "M", "L"]);
     const sizeQty = parseJson(sizes, {});
 
@@ -378,13 +388,50 @@ router.patch("/products/:id", requireApiAuth, uploadProductImage.single("image")
 
     const currentColors = parseJson(existing.colors_json, ["Black"]);
     const currentSizes = parseJson(existing.sizes_json, SZ);
+    const currentImgs = parseJson(existing.color_images_json, {});
     let nextColors = currentColors;
     let nextSizes = currentSizes;
+    let imgsChanged = false;
     let syncVariants = false;
 
     if (req.body.colors !== undefined) {
-      nextColors = normalizeList(req.body.colors, currentColors);
+      const rawNext = normalizeList(req.body.colors, currentColors);
+      const seen = new Set();
+      nextColors = [];
+      for (const c of rawNext) {
+        const cap = c.replace(/\b\w/g, (ch) => ch.toUpperCase());
+        if (!seen.has(cap.toLowerCase())) {
+          seen.add(cap.toLowerCase());
+          nextColors.push(cap);
+        }
+      }
+
+      // Safely migrate legacy lowercase colors (e.g. 'red' -> 'Red') without losing stock or photos
+      for (const newC of nextColors) {
+        const legacyOld = currentColors.find((oldC) => oldC !== newC && oldC.toLowerCase() === newC.toLowerCase());
+        if (legacyOld) {
+          const { rows: oldVars } = await client.query(
+            "SELECT size, qty FROM product_variants WHERE product_id = $1 AND color = $2",
+            [id, legacyOld]
+          );
+          for (const ov of oldVars) {
+            await client.query(
+              `INSERT INTO product_variants (product_id, color, size, qty) VALUES ($1, $2, $3, $4)
+               ON CONFLICT (product_id, color, size) DO UPDATE SET qty = product_variants.qty + EXCLUDED.qty`,
+              [id, newC, ov.size, Number(ov.qty) || 0]
+            );
+          }
+          await client.query("DELETE FROM product_variants WHERE product_id = $1 AND color = $2", [id, legacyOld]);
+          if (Array.isArray(currentImgs[legacyOld])) {
+            currentImgs[newC] = [...(currentImgs[newC] || []), ...currentImgs[legacyOld]];
+            delete currentImgs[legacyOld];
+            imgsChanged = true;
+          }
+        }
+      }
+
       add("colors_json", JSON.stringify(nextColors), "::jsonb");
+      if (imgsChanged) add("color_images_json", JSON.stringify(currentImgs), "::jsonb");
       syncVariants = true;
     }
 
@@ -466,6 +513,67 @@ router.post("/products/:id/photos", requireApiAuth, uploadProductImage.single("i
     await client.query("ROLLBACK").catch(() => {});
     if (uploadedUrl) await deleteFromSupabase(uploadedUrl);
     res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
+// Atomic Batch Stock Matrix Update (Saves all edited cells in ONE transaction)
+router.post("/products/:id/stock/batch", requireApiAuth, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const id = Number(req.params.id);
+    const { updates, note } = req.body || {};
+    if (!Array.isArray(updates) || !updates.length) {
+      return res.status(400).json({ error: "No stock changes provided" });
+    }
+
+    await client.query("BEGIN");
+    const prodRes = await client.query("SELECT name FROM products WHERE id = $1 FOR UPDATE", [id]);
+    const prod = prodRes.rows[0];
+    if (!prod) throw new Error("Product not found");
+
+    const varRes = await client.query(
+      "SELECT color, size, qty FROM product_variants WHERE product_id = $1 FOR UPDATE",
+      [id]
+    );
+    const curMap = new Map();
+    varRes.rows.forEach((r) => curMap.set(`${r.color}|${r.size}`, Number(r.qty) || 0));
+
+    let changed = 0;
+    const cleanNote = String(note || "Stock matrix update").trim().slice(0, 200);
+
+    for (const u of updates) {
+      const color = String(u.color || "").trim();
+      const size = String(u.size || "").trim();
+      if (!color || !size) continue;
+
+      const target = Math.max(0, Math.floor(Number(u.qty) || 0));
+      const key = `${color}|${size}`;
+      const oldQty = curMap.has(key) ? curMap.get(key) : 0;
+      const delta = target - oldQty;
+      if (delta === 0) continue;
+
+      await client.query(
+        `INSERT INTO product_variants (product_id, color, size, qty)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (product_id, color, size)
+         DO UPDATE SET qty = EXCLUDED.qty`,
+        [id, color, size, target]
+      );
+      await client.query(
+        "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES ($1, $2, $3, $4, $5, $6)",
+        [todayISO(), prod.name, `${color} / ${size}`, delta, cleanNote, req.user.id]
+      );
+      curMap.set(key, target);
+      changed += 1;
+    }
+
+    await client.query("COMMIT");
+    res.json({ ok: true, changed });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    res.status(400).json({ error: err.message });
   } finally {
     client.release();
   }

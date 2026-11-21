@@ -3,50 +3,77 @@
   --btn: #6A040F;
   --bg: #F6EFE4;
   --tx: #3a0a10;
-  --mu: rgba(58, 10, 16, 0.62);
-  --gl: rgba(255, 255, 255, 0.54);
-  --gb: rgba(255, 255, 255, 0.78);
+  --mu: rgba(58, 10, 16, 0.66);
+  --gl: rgba(255, 255, 255, 0.64);
+  --gb: rgba(106, 4, 15, 0.12);
+  --bd-subtle: rgba(106, 4, 15, 0.08);
+  --bd-strong: rgba(106, 4, 15, 0.22);
   --hi: rgba(255, 255, 255, 0.95);
-  --sh: 0 12px 36px rgba(106, 4, 15, 0.13);
-  --in: rgba(106, 4, 15, 0.06);
-  --c2: #b7791f;
-  --ok: #1f7a4d;
+  --sh: 0 12px 36px rgba(106, 4, 15, 0.11);
+  --in: rgba(106, 4, 15, 0.05);
+  --sf-1: rgba(106, 4, 15, 0.045);
+  --sf-2: rgba(255, 255, 255, 0.78);
+  --sf-3: #ffffff;
+  --c2: #8f5608;
+  --ok: #186a40;
   --er: #b3261e;
   color-scheme: light;
 }
 
 :root[data-wp="dusk"] {
   --bg: #2a1020;
-  --tx: #f6efe4;
-  --mu: rgba(246, 239, 228, 0.66);
-  --gl: rgba(70, 24, 44, 0.46);
-  --gb: rgba(255, 255, 255, 0.14);
-  --hi: rgba(255, 255, 255, 0.24);
-  --sh: 0 14px 40px rgba(0, 0, 0, 0.34);
-  --in: rgba(255, 255, 255, 0.07);
-  --ac: #ff8f9b;
+  --tx: #f7f1e8;
+  --mu: rgba(247, 241, 232, 0.68);
+  --gl: rgba(66, 24, 43, 0.56);
+  --gb: rgba(255, 255, 255, 0.13);
+  --bd-subtle: rgba(255, 255, 255, 0.08);
+  --bd-strong: rgba(255, 255, 255, 0.22);
+  --hi: rgba(255, 255, 255, 0.2);
+  --sh: 0 14px 40px rgba(0, 0, 0, 0.36);
+  --in: rgba(255, 255, 255, 0.065);
+  --sf-1: rgba(255, 255, 255, 0.055);
+  --sf-2: rgba(255, 255, 255, 0.095);
+  --sf-3: #39182b;
+  --ac: #ff9aa5;
   --btn: #8e0c1c;
-  --c2: #f2c27a;
-  --ok: #5fd39a;
-  --er: #ff7b72;
+  --c2: #f4c983;
+  --ok: #64d89f;
+  --er: #ff827a;
   color-scheme: dark;
 }
 
 :root[data-wp="midnight"] {
   --bg: #0d0709;
-  --tx: #f6efe4;
-  --mu: rgba(246, 239, 228, 0.62);
-  --gl: rgba(34, 14, 20, 0.54);
-  --gb: rgba(255, 255, 255, 0.13);
-  --hi: rgba(255, 255, 255, 0.2);
-  --sh: 0 14px 40px rgba(0, 0, 0, 0.48);
-  --in: rgba(255, 255, 255, 0.06);
-  --ac: #ff8f9b;
+  --tx: #f7f1e8;
+  --mu: rgba(247, 241, 232, 0.66);
+  --gl: rgba(30, 14, 19, 0.72);
+  --gb: rgba(255, 255, 255, 0.11);
+  --bd-subtle: rgba(255, 255, 255, 0.07);
+  --bd-strong: rgba(255, 255, 255, 0.2);
+  --hi: rgba(255, 255, 255, 0.16);
+  --sh: 0 16px 44px rgba(0, 0, 0, 0.54);
+  --in: rgba(255, 255, 255, 0.055);
+  --sf-1: rgba(255, 255, 255, 0.045);
+  --sf-2: rgba(255, 255, 255, 0.085);
+  --sf-3: #1b0e12;
+  --ac: #ff9aa5;
   --btn: #8e0c1c;
-  --c2: #f2c27a;
-  --ok: #5fd39a;
-  --er: #ff7b72;
+  --c2: #f4c983;
+  --ok: #64d89f;
+  --er: #ff827a;
   color-scheme: dark;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root { --gl: #fcf8f2; }
+  :root[data-wp="dusk"] { --gl: #351629; }
+  :root[data-wp="midnight"] { --gl: #180c10; }
+  .g { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+}
+
+@media (prefers-contrast: more) {
+  :root { --gb: rgba(58, 10, 16, 0.34); --bd-subtle: rgba(58, 10, 16, 0.22); }
+  :root[data-wp="dusk"], :root[data-wp="midnight"] { --gb: rgba(255, 255, 255, 0.28); --bd-subtle: rgba(255, 255, 255, 0.2); }
 }
 
 html {
@@ -69,39 +96,37 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Clean Static Theme-Matched Gradients */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(900px 600px at 8% 0, rgba(232, 169, 154, 0.6), transparent),
-    radial-gradient(800px 700px at 100% 100%, rgba(201, 96, 106, 0.38), transparent),
-    radial-gradient(600px 400px at 60% 40%, rgba(255, 255, 255, 0.45), transparent),
+    radial-gradient(900px 600px at 8% 0, rgba(232, 169, 154, 0.55), transparent),
+    radial-gradient(800px 700px at 100% 100%, rgba(201, 96, 106, 0.34), transparent),
+    radial-gradient(600px 400px at 60% 40%, rgba(255, 255, 255, 0.48), transparent),
     var(--bg);
 }
 
 :root[data-wp="dusk"] body::before {
   background:
-    radial-gradient(900px 600px at 10% 0, rgba(176, 69, 106, 0.52), transparent),
-    radial-gradient(700px 700px at 100% 100%, rgba(224, 128, 90, 0.32), transparent),
-    radial-gradient(700px 500px at 50% 60%, rgba(75, 27, 90, 0.42), transparent),
+    radial-gradient(900px 600px at 10% 0, rgba(176, 69, 106, 0.48), transparent),
+    radial-gradient(700px 700px at 100% 100%, rgba(224, 128, 90, 0.28), transparent),
+    radial-gradient(700px 500px at 50% 60%, rgba(75, 27, 90, 0.38), transparent),
     #2a1020;
 }
 
 :root[data-wp="midnight"] body::before {
   background:
-    radial-gradient(800px 600px at 15% 10%, rgba(106, 4, 15, 0.48), transparent),
-    radial-gradient(700px 600px at 100% 100%, rgba(42, 26, 74, 0.38), transparent),
+    radial-gradient(800px 600px at 15% 10%, rgba(106, 4, 15, 0.42), transparent),
+    radial-gradient(700px 600px at 100% 100%, rgba(42, 26, 74, 0.34), transparent),
     #0d0709;
 }
 
-/* Liquid Glass Surface */
 .g {
   background: var(--gl);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
   border: 1px solid var(--gb);
   box-shadow: var(--sh), inset 0 1px 0 var(--hi);
   border-radius: 20px;
@@ -112,34 +137,15 @@ body::before {
 .wn { color: var(--c2); }
 .mu { color: var(--mu); }
 
-/* Sleek Custom Theme Scrollbars (Removes ugly Windows scrollbars everywhere) */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 143, 155, 0.28) transparent;
+  scrollbar-color: rgba(255, 154, 165, 0.26) transparent;
 }
-:root[data-wp="warm"] * {
-  scrollbar-color: rgba(106, 4, 15, 0.24) transparent;
-}
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 143, 155, 0.24);
-  border-radius: 99px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 143, 155, 0.45);
-}
-:root[data-wp="warm"] ::-webkit-scrollbar-thumb {
-  background: rgba(106, 4, 15, 0.22);
-}
-:root[data-wp="warm"] ::-webkit-scrollbar-thumb:hover {
-  background: rgba(106, 4, 15, 0.42);
-}
-::-webkit-scrollbar-button {
-  display: none;
-}
+:root[data-wp="warm"] * { scrollbar-color: rgba(106, 4, 15, 0.22) transparent; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 154, 165, 0.24); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 154, 165, 0.45); }
+:root[data-wp="warm"] ::-webkit-scrollbar-thumb { background: rgba(106, 4, 15, 0.2); }
+:root[data-wp="warm"] ::-webkit-scrollbar-thumb:hover { background: rgba(106, 4, 15, 0.38); }
+::-webkit-scrollbar-button { display: none; }

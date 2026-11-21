@@ -40,16 +40,41 @@ function colHex(name) {
   return "#888888";
 }
 
-function pSizes(p) {
-  return p && Array.isArray(p.sizes) && p.sizes.length ? p.sizes : SZ;
+// Display legacy lowercase colors (e.g. 'red', 'white') cleanly as Title Case
+function fmtColor(name) {
+  return String(name || "")
+    .trim()
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
+// Compact apparel size range label (e.g. ['XS','S','M','L','XL','XXL'] -> 'XS–XXL (6)')
+const STD_SIZE_ORD = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"];
+function formatSizeRange(sizes) {
+  if (!Array.isArray(sizes) || !sizes.length) return "";
+  if (sizes.length <= 4) return sizes.join(" · ");
+  const idxs = sizes.map((s) => STD_SIZE_ORD.indexOf(String(s).toUpperCase()));
+  const contiguous = idxs.every((i) => i >= 0) && idxs.every((v, k) => k === 0 || v === idxs[k - 1] + 1);
+  return contiguous ? `${sizes[0]}–${sizes[sizes.length - 1]} (${sizes.length})` : `${sizes[0]}–${sizes[sizes.length - 1]} · ${sizes.length}`;
+}
+
+// Detect broken size runs (total stock > 0, >=3 sizes, at least one size has 0 total units)
+function brokenSizes(p) {
+  const sizes = pSizes(p);
+  const cols = p.cols || [];
+  if (sizes.length < 3 || tot(p) <= 0) return [];
+  return sizes.filter((s) => cols.reduce((sum, c) => sum + (p.v[`${c}|${s}`] || 0), 0) === 0);
+}
+
+// Case-insensitive color photo lookup (handles legacy lowercase DB keys gracefully)
 function pColorImgs(p, color) {
   if (!p) return [];
   const map = p.imgs && typeof p.imgs === "object" ? p.imgs : {};
-  const list = Array.isArray(map[color]) ? map[color].filter(Boolean) : [];
-  return list;
+  if (Array.isArray(map[color])) return map[color].filter(Boolean);
+  const target = String(color || "").toLowerCase();
+  const hitKey = Object.keys(map).find((k) => k.toLowerCase() === target);
+  return hitKey && Array.isArray(map[hitKey]) ? map[hitKey].filter(Boolean) : [];
 }
+
 
 // Returns [{ color, url }] for every uploaded photo across the product's colorways
 function pSlides(p) {
