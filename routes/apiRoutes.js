@@ -1,16 +1,13 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
-const fs = require("fs");
-const path = require("path");
 const router = express.Router();
 
 const { pool } = require("../config/db");
 const { signToken, requireApiAuth, requireAdmin } = require("../middleware/auth");
-const { uploadProductImage } = require("../middleware/upload");
+const { uploadProductImage, uploadToSupabase, deleteFromSupabase } = require("../middleware/upload");
 
 const SZ = ["XS", "S", "M", "L", "XL", "XXL"];
 
-// Always use Sri Lanka (Asia/Colombo) date, never UTC
 const todayISO = () =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Colombo",
@@ -19,7 +16,6 @@ const todayISO = () =>
     day: "2-digit",
   }).format(new Date());
 
-// Simple in-memory login brute-force protection (8 failed attempts / 15 min)
 const loginAttempts = new Map();
 const MAX_LOGIN_FAILS = 8;
 const LOCK_WINDOW_MS = 15 * 60 * 1000;
@@ -42,11 +38,8 @@ function getRateLimitError(key) {
 function recordLoginFail(key) {
   const now = Date.now();
   const rec = loginAttempts.get(key);
-  if (!rec || now > rec.resetAt) {
-    loginAttempts.set(key, { count: 1, resetAt: now + LOCK_WINDOW_MS });
-  } else {
-    rec.count += 1;
-  }
+  if (!rec || now > rec.resetAt) loginAttempts.set(key, { count: 1, resetAt: now + LOCK_WINDOW_MS });
+  else rec.count += 1;
 }
 
 function parseJson(val, fallback) {
@@ -57,12 +50,6 @@ function parseJson(val, fallback) {
   } catch {
     return fallback;
   }
-}
-
-function removeUploadedImage(imageUrl) {
-  if (!imageUrl || !imageUrl.startsWith("/uploads/products/")) return;
-  const fullPath = path.join(__dirname, "..", "public", imageUrl);
-  fs.unlink(fullPath, () => {});
 }
 
 /* ==================== AUTH ==================== */
@@ -77,7 +64,7 @@ router.post("/auth/login", async (req, res) => {
     const lockErr = getRateLimitError(limitKey);
     if (lockErr) return res.status(429).json({ error: lockErr });
 
-    const [rows] = await pool.query("SELECT * FROM users WHERE email = ? AND active = 1 LIMIT 1", [normEmail]);
+    const { rows } = await pool.query("SELECT * FROM users WHERE email = $1 AND active = TRUE LIMIT 1", [normEmail]);
     const user = rows[0];
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
       recordLoginFail(limitKey);
@@ -109,45 +96,45 @@ router.post("/auth/change-password", requireApiAuth, async (req, res) => {
     if (!currentPassword || !newPassword) return res.status(400).json({ error: "All password fields are required" });
     if (String(newPassword).length < 6) return res.status(400).json({ error: "New password must be at least 6 characters" });
 
-    const [rows] = await pool.query("SELECT * FROM users WHERE id = ? LIMIT 1", [req.user.id]);
+    const { rows } = await pool.query("SELECT * FROM users WHERE id = $1 LIMIT 1", [req.user.id]);
     const user = rows[0];
     if (!user || !(await bcrypt.compare(currentPassword, user.password_hash))) {
       return res.status(400).json({ error: "Current password is incorrect" });
     }
 
     const hash = await bcrypt.hash(newPassword, 10);
-    await pool.query("UPDATE users SET password_hash = ? WHERE id = ?", [hash, req.user.id]);
+    await pool.query("UPDATE users SET password_hash = $1 WHERE id = $2", [hash, req.user.id]);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-/* ==================== BOOTSTRAP (ROLE-AWARE) ==================== */
+/* ==================== BOOTSTRAP ==================== */
 
 router.get("/bootstrap", requireApiAuth, async (req, res) => {
   try {
     const isAdminUser = req.user.role === "admin";
 
     const [
-      [settingsRows],
-      [prodRows],
-      [varRows],
-      [orderRows],
-      [itemRows],
-      [expRows],
-      [logRows],
-      [supRows],
-      [batchRows],
-      [evRows],
-      [noteRows],
+      settingsRes,
+      prodRes,
+      varRes,
+      orderRes,
+      itemRes,
+      expRes,
+      logRes,
+      supRes,
+      batchRes,
+      evRes,
+      noteRes,
     ] = await Promise.all([
       pool.query("SELECT * FROM shop_settings WHERE id = 1"),
       pool.query("SELECT * FROM products ORDER BY id ASC"),
       pool.query("SELECT * FROM product_variants"),
       pool.query("SELECT * FROM orders ORDER BY id ASC"),
       pool.query("SELECT * FROM order_items ORDER BY id ASC"),
-      isAdminUser ? pool.query("SELECT * FROM expenses ORDER BY exp_date DESC, id DESC") : Promise.resolve([[]]),
+      isAdminUser ? pool.query("SELECT * FROM expenses ORDER BY exp_date DESC, id DESC") : Promise.resolve({ rows: [] }),
       pool.query("SELECT * FROM stock_logs ORDER BY id DESC LIMIT 60"),
       pool.query("SELECT * FROM suppliers ORDER BY id ASC"),
       pool.query("SELECT * FROM purchase_batches ORDER BY id DESC"),
@@ -155,26 +142,19 @@ router.get("/bootstrap", requireApiAuth, async (req, res) => {
       pool.query("SELECT * FROM customer_notes"),
     ]);
 
-    const shop = settingsRows[0] || {
-      name: "Mivora",
-      phone: "",
-      addr: "",
-      bank: "",
-      bank_name: "",
-      bank_branch: "",
-      bank_acc_name: "",
-      bank_acc_no: "",
-      note: "Thank you for choosing Mivora. Wear your aura.",
-      currency: "LKR",
+    const shop = settingsRes.rows[0] || {
+      name: "Mivora", phone: "", addr: "", bank: "",
+      bank_name: "", bank_branch: "", bank_acc_name: "", bank_acc_no: "",
+      note: "Thank you for choosing Mivora. Wear your aura.", currency: "LKR",
     };
 
     const variantsByProd = {};
-    varRows.forEach((v) => {
+    varRes.rows.forEach((v) => {
       if (!variantsByProd[v.product_id]) variantsByProd[v.product_id] = {};
       variantsByProd[v.product_id][`${v.color}|${v.size}`] = Number(v.qty);
     });
 
-    const P = prodRows.map((p) => ({
+    const P = prodRes.rows.map((p) => ({
       id: p.id,
       name: p.name,
       cat: p.cat,
@@ -189,7 +169,7 @@ router.get("/bootstrap", requireApiAuth, async (req, res) => {
     }));
 
     const itemsByOrder = {};
-    itemRows.forEach((it) => {
+    itemRes.rows.forEach((it) => {
       if (!itemsByOrder[it.order_id]) itemsByOrder[it.order_id] = [];
       itemsByOrder[it.order_id].push({
         id: it.id,
@@ -203,7 +183,7 @@ router.get("/bootstrap", requireApiAuth, async (req, res) => {
       });
     });
 
-    const O = orderRows.map((o) => ({
+    const O = orderRes.rows.map((o) => ({
       dbId: o.id,
       id: o.order_code,
       cust: o.cust_name,
@@ -223,32 +203,19 @@ router.get("/bootstrap", requireApiAuth, async (req, res) => {
       items: itemsByOrder[o.id] || [],
     }));
 
-    const X = expRows.map((x) => ({
-      id: x.id,
-      d: x.exp_date,
-      cat: x.category,
-      desc: x.description,
-      amt: Number(x.amount),
+    const X = expRes.rows.map((x) => ({
+      id: x.id, d: x.exp_date, cat: x.category, desc: x.description, amt: Number(x.amount),
     }));
 
-    const log = logRows.map((l) => ({
-      id: l.id,
-      d: l.log_date,
-      p: l.product_name,
-      k: l.variant_label,
-      q: Number(l.qty_change),
-      n: l.note,
+    const log = logRes.rows.map((l) => ({
+      id: l.id, d: l.log_date, p: l.product_name, k: l.variant_label, q: Number(l.qty_change), n: l.note,
     }));
 
-    const sup = supRows.map((s) => ({
-      id: s.id,
-      name: s.name,
-      type: s.type,
-      phone: s.phone,
-      city: s.city,
+    const sup = supRes.rows.map((s) => ({
+      id: s.id, name: s.name, type: s.type, phone: s.phone, city: s.city,
     }));
 
-    const B = batchRows.map((b) => ({
+    const B = batchRes.rows.map((b) => ({
       dbId: b.id,
       id: b.batch_code,
       s: b.supplier_id,
@@ -261,22 +228,17 @@ router.get("/bootstrap", requireApiAuth, async (req, res) => {
       rcv: Boolean(b.received),
     }));
 
-    const ev = evRows.map((e) => ({
-      id: e.id,
-      t: e.title,
-      ty: e.event_type,
-      d: e.event_date,
+    const ev = evRes.rows.map((e) => ({
+      id: e.id, t: e.title, ty: e.event_type, d: e.event_date,
     }));
 
     const notes = {};
-    noteRows.forEach((n) => {
-      notes[n.phone] = n.note;
-    });
+    noteRes.rows.forEach((n) => { notes[n.phone] = n.note; });
 
     let users = [];
     if (isAdminUser) {
-      const [uRows] = await pool.query("SELECT id, name, email, role, active, created_at FROM users ORDER BY id ASC");
-      users = uRows;
+      const uRes = await pool.query("SELECT id, name, email, role, active, created_at FROM users ORDER BY id ASC");
+      users = uRes.rows;
     }
 
     res.json({
@@ -293,15 +255,7 @@ router.get("/bootstrap", requireApiAuth, async (req, res) => {
         bank_acc_no: shop.bank_acc_no || "",
         note: shop.note || "",
       },
-      P,
-      O,
-      X,
-      log,
-      sup,
-      B,
-      ev,
-      notes,
-      users,
+      P, O, X, log, sup, B, ev, notes, users,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -311,7 +265,8 @@ router.get("/bootstrap", requireApiAuth, async (req, res) => {
 /* ==================== PRODUCTS & IMAGES ==================== */
 
 router.post("/products", requireApiAuth, uploadProductImage.single("image"), async (req, res) => {
-  const conn = await pool.getConnection();
+  const client = await pool.connect();
+  let uploadedUrl = null;
   try {
     const { name, cat, cost, price, thr, colors, sizes } = req.body;
     if (!name || !name.trim()) return res.status(400).json({ error: "Product name required" });
@@ -319,120 +274,124 @@ router.post("/products", requireApiAuth, uploadProductImage.single("image"), asy
     const colorList = [...new Set((colors || "Black").split(",").map((s) => s.trim()).filter(Boolean))];
     if (!colorList.length) colorList.push("Black");
     const sizeQty = parseJson(sizes, {});
-    const imageUrl = req.file ? `/uploads/products/${req.file.filename}` : null;
 
-    await conn.beginTransaction();
-    const [[{ maxId }]] = await conn.query("SELECT COALESCE(MAX(id), 0) AS maxId FROM products");
+    if (req.file) uploadedUrl = await uploadToSupabase(req.file);
+
+    await client.query("BEGIN");
+    const maxRes = await client.query("SELECT COALESCE(MAX(id), 0)::int AS max_id FROM products");
     const prefix = name.trim().replace(/[^a-zA-Z0-9]/g, "").slice(0, 3).toUpperCase() || "PRD";
-    const sku = `MV-${prefix}${101 + Number(maxId)}`;
+    const sku = `MV-${prefix}${101 + maxRes.rows[0].max_id}`;
 
-    const [ins] = await conn.query(
-      "INSERT INTO products (name, cat, sku, cost, price, thr, colors_json, image_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    const ins = await client.query(
+      `INSERT INTO products (name, cat, sku, cost, price, thr, colors_json, image_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8) RETURNING id`,
       [
-        name.trim(),
-        (cat || "General").trim(),
-        sku,
-        Math.max(0, Number(cost) || 0),
-        Math.max(0, Number(price) || 0),
-        Math.max(0, Number(thr) || 10),
-        JSON.stringify(colorList),
-        imageUrl,
+        name.trim(), (cat || "General").trim(), sku,
+        Math.max(0, Number(cost) || 0), Math.max(0, Number(price) || 0),
+        Math.max(0, Number(thr) || 10), JSON.stringify(colorList), uploadedUrl,
       ]
     );
 
-    const pid = ins.insertId;
+    const pid = ins.rows[0].id;
     for (const c of colorList) {
       for (const s of SZ) {
         const q = Math.max(0, Math.floor(Number(sizeQty[s]) || 0));
-        await conn.query("INSERT INTO product_variants (product_id, color, size, qty) VALUES (?, ?, ?, ?)", [pid, c, s, q]);
+        await client.query(
+          "INSERT INTO product_variants (product_id, color, size, qty) VALUES ($1, $2, $3, $4)",
+          [pid, c, s, q]
+        );
       }
     }
 
-    await conn.commit();
+    await client.query("COMMIT");
     res.json({ ok: true, id: pid, sku });
   } catch (err) {
-    await conn.rollback();
-    if (req.file) removeUploadedImage(`/uploads/products/${req.file.filename}`);
+    await client.query("ROLLBACK").catch(() => {});
+    if (uploadedUrl) await deleteFromSupabase(uploadedUrl);
     res.status(500).json({ error: err.message });
   } finally {
-    conn.release();
+    client.release();
   }
 });
 
 router.patch("/products/:id", requireApiAuth, uploadProductImage.single("image"), async (req, res) => {
-  const conn = await pool.getConnection();
+  const client = await pool.connect();
+  let uploadedUrl = null;
   try {
     const id = Number(req.params.id);
     const isAdminUser = req.user.role === "admin";
+    if (req.file) uploadedUrl = await uploadToSupabase(req.file);
 
-    await conn.beginTransaction();
-    const [[existing]] = await conn.query("SELECT * FROM products WHERE id = ? FOR UPDATE", [id]);
+    await client.query("BEGIN");
+    const exRes = await client.query("SELECT * FROM products WHERE id = $1 FOR UPDATE", [id]);
+    const existing = exRes.rows[0];
     if (!existing) throw new Error("Product not found");
 
     const fields = [];
     const vals = [];
+    const add = (col, val, cast = "") => {
+      vals.push(val);
+      fields.push(`${col} = $${vals.length}${cast}`);
+    };
 
-    if (req.body.name !== undefined && req.body.name.trim()) { fields.push("name = ?"); vals.push(req.body.name.trim()); }
-    if (req.body.cat !== undefined && req.body.cat.trim()) { fields.push("cat = ?"); vals.push(req.body.cat.trim()); }
-    if (req.body.cost !== undefined && isAdminUser) { fields.push("cost = ?"); vals.push(Math.max(0, Number(req.body.cost) || 0)); }
-    if (req.body.price !== undefined) { fields.push("price = ?"); vals.push(Math.max(0, Number(req.body.price) || 0)); }
-    if (req.body.thr !== undefined) { fields.push("thr = ?"); vals.push(Math.max(0, Number(req.body.thr) || 0)); }
-    if (req.body.archived !== undefined) { fields.push("archived = ?"); vals.push(req.body.archived ? 1 : 0); }
+    if (req.body.name !== undefined && req.body.name.trim()) add("name", req.body.name.trim());
+    if (req.body.cat !== undefined && req.body.cat.trim()) add("cat", req.body.cat.trim());
+    if (req.body.cost !== undefined && isAdminUser) add("cost", Math.max(0, Number(req.body.cost) || 0));
+    if (req.body.price !== undefined) add("price", Math.max(0, Number(req.body.price) || 0));
+    if (req.body.thr !== undefined) add("thr", Math.max(0, Number(req.body.thr) || 0));
+    if (req.body.archived !== undefined) add("archived", Boolean(req.body.archived));
 
-    // Sync colorways & clean up orphaned variants for removed colors
     if (req.body.colors !== undefined) {
       const colorList = [...new Set(String(req.body.colors).split(",").map((s) => s.trim()).filter(Boolean))];
       if (colorList.length) {
-        fields.push("colors_json = ?");
-        vals.push(JSON.stringify(colorList));
-
-        const placeholders = colorList.map(() => "?").join(",");
-        await conn.query(
-          `DELETE FROM product_variants WHERE product_id = ? AND color NOT IN (${placeholders})`,
-          [id, ...colorList]
+        add("colors_json", JSON.stringify(colorList), "::jsonb");
+        await client.query(
+          "DELETE FROM product_variants WHERE product_id = $1 AND NOT (color = ANY($2::text[]))",
+          [id, colorList]
         );
-
         for (const c of colorList) {
           for (const s of SZ) {
-            await conn.query("INSERT IGNORE INTO product_variants (product_id, color, size, qty) VALUES (?, ?, ?, 0)", [id, c, s]);
+            await client.query(
+              "INSERT INTO product_variants (product_id, color, size, qty) VALUES ($1, $2, $3, 0) ON CONFLICT (product_id, color, size) DO NOTHING",
+              [id, c, s]
+            );
           }
         }
       }
     }
 
     let oldImageToDelete = null;
-    if (req.file) {
-      fields.push("image_url = ?");
-      vals.push(`/uploads/products/${req.file.filename}`);
+    if (uploadedUrl) {
+      add("image_url", uploadedUrl);
       oldImageToDelete = existing.image_url;
     }
 
     if (fields.length) {
       vals.push(id);
-      await conn.query(`UPDATE products SET ${fields.join(", ")} WHERE id = ?`, vals);
+      await client.query(`UPDATE products SET ${fields.join(", ")} WHERE id = $${vals.length}`, vals);
     }
 
-    await conn.commit();
-    if (oldImageToDelete) removeUploadedImage(oldImageToDelete);
+    await client.query("COMMIT");
+    if (oldImageToDelete) await deleteFromSupabase(oldImageToDelete);
     res.json({ ok: true });
   } catch (err) {
-    await conn.rollback();
-    if (req.file) removeUploadedImage(`/uploads/products/${req.file.filename}`);
+    await client.query("ROLLBACK").catch(() => {});
+    if (uploadedUrl) await deleteFromSupabase(uploadedUrl);
     res.status(500).json({ error: err.message });
   } finally {
-    conn.release();
+    client.release();
   }
 });
 
 router.delete("/products/:id", requireApiAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const [[{ cnt }]] = await pool.query("SELECT COUNT(*) AS cnt FROM order_items WHERE product_id = ?", [id]);
-    if (cnt > 0) return res.status(400).json({ error: "Product is used in orders. Archive it instead." });
+    const cntRes = await pool.query("SELECT COUNT(*)::int AS cnt FROM order_items WHERE product_id = $1", [id]);
+    if (cntRes.rows[0].cnt > 0) return res.status(400).json({ error: "Product is used in orders. Archive it instead." });
 
-    const [[existing]] = await pool.query("SELECT image_url FROM products WHERE id = ?", [id]);
-    await pool.query("DELETE FROM products WHERE id = ?", [id]);
-    if (existing && existing.image_url) removeUploadedImage(existing.image_url);
+    const exRes = await pool.query("SELECT image_url FROM products WHERE id = $1", [id]);
+    await pool.query("DELETE FROM products WHERE id = $1", [id]);
+    if (exRes.rows[0]?.image_url) await deleteFromSupabase(exRes.rows[0].image_url);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -440,59 +399,58 @@ router.delete("/products/:id", requireApiAuth, requireAdmin, async (req, res) =>
 });
 
 router.post("/products/:id/stock", requireApiAuth, async (req, res) => {
-  const conn = await pool.getConnection();
+  const client = await pool.connect();
   try {
     const id = Number(req.params.id);
     const { color, size, delta, note } = req.body;
     const change = Math.trunc(Number(delta) || 0);
     if (!color || !size || !change) return res.status(400).json({ error: "Invalid stock adjustment" });
 
-    await conn.beginTransaction();
-    const [[prod]] = await conn.query("SELECT name FROM products WHERE id = ?", [id]);
+    await client.query("BEGIN");
+    const prodRes = await client.query("SELECT name FROM products WHERE id = $1", [id]);
+    const prod = prodRes.rows[0];
     if (!prod) throw new Error("Product not found");
 
-    await conn.query(
-      `INSERT INTO product_variants (product_id, color, size, qty) VALUES (?, ?, ?, GREATEST(0, ?))
-       ON DUPLICATE KEY UPDATE qty = GREATEST(0, qty + ?)`,
-      [id, color, size, change, change]
+    await client.query(
+      `INSERT INTO product_variants (product_id, color, size, qty)
+       VALUES ($1, $2, $3, GREATEST(0, $4::int))
+       ON CONFLICT (product_id, color, size)
+       DO UPDATE SET qty = GREATEST(0, product_variants.qty + $4::int)`,
+      [id, color, size, change]
     );
-    await conn.query(
-      "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES (?, ?, ?, ?, ?, ?)",
+    await client.query(
+      "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES ($1, $2, $3, $4, $5, $6)",
       [todayISO(), prod.name, `${color} / ${size}`, change, note || "Manual adjust", req.user.id]
     );
 
-    await conn.commit();
+    await client.query("COMMIT");
     res.json({ ok: true });
   } catch (err) {
-    await conn.rollback();
+    await client.query("ROLLBACK").catch(() => {});
     res.status(500).json({ error: err.message });
   } finally {
-    conn.release();
+    client.release();
   }
 });
 
-/* ==================== ORDERS ==================== */
+/* ==================== ORDERS & SIZE EXCHANGE ==================== */
 
 router.post("/orders", requireApiAuth, async (req, res) => {
-  const conn = await pool.getConnection();
+  const client = await pool.connect();
   try {
     const { cust, phone, wa, addr, ch, pay, ship, disc, items } = req.body;
     if (!cust || !cust.trim() || !Array.isArray(items) || !items.length) {
       return res.status(400).json({ error: "Customer and at least one item are required" });
     }
 
-    // Strict positive integer quantity validation
     const cleanItems = items.map((it) => {
       const q = Number(it.q);
-      if (!Number.isInteger(q) || q <= 0) {
-        throw new Error("Item quantity must be a positive whole number (1 or more)");
-      }
+      if (!Number.isInteger(q) || q <= 0) throw new Error("Item quantity must be a positive whole number");
       return { p: Number(it.p), c: String(it.c || ""), s: String(it.s || ""), q };
     });
 
-    await conn.beginTransaction();
+    await client.query("BEGIN");
 
-    // Aggregate needed qty per variant in case same variant appears twice in one order
     const needed = {};
     cleanItems.forEach((it) => {
       const key = `${it.p}|${it.c}|${it.s}`;
@@ -501,160 +459,151 @@ router.post("/orders", requireApiAuth, async (req, res) => {
 
     for (const [key, reqQty] of Object.entries(needed)) {
       const [pid, c, s] = key.split("|");
-      const [[vRow]] = await conn.query(
-        "SELECT qty FROM product_variants WHERE product_id = ? AND color = ? AND size = ? FOR UPDATE",
+      const vRes = await client.query(
+        "SELECT qty FROM product_variants WHERE product_id = $1 AND color = $2 AND size = $3 FOR UPDATE",
         [Number(pid), c, s]
       );
-      const have = vRow ? Number(vRow.qty) : 0;
-      if (have < reqQty) {
-        throw new Error(`Not enough stock for ${c}/${s} (requested ${reqQty}, only ${have} left)`);
-      }
+      const have = vRes.rows[0] ? Number(vRes.rows[0].qty) : 0;
+      if (have < reqQty) throw new Error(`Not enough stock for ${c}/${s} (requested ${reqQty}, only ${have} left)`);
     }
 
-    const [[maxRow]] = await conn.query("SELECT COALESCE(MAX(id), 0) AS m FROM orders");
-    const orderCode = `MV-${1001 + Number(maxRow.m)}`;
+    const maxRes = await client.query("SELECT COALESCE(MAX(id), 0)::int AS m FROM orders");
+    const orderCode = `MV-${1001 + maxRes.rows[0].m}`;
 
-    const [ins] = await conn.query(
+    const ins = await client.query(
       `INSERT INTO orders (order_code, cust_name, phone, wa, addr, channel, pay_method, status, order_date, courier, tracking_no, ship_fee, discount, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 'Pronto', '', ?, ?, ?)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, 'Pronto', '', $9, $10, $11) RETURNING id`,
       [
-        orderCode,
-        cust.trim(),
-        (phone || wa || "0700000000").trim(),
-        (wa || phone || "").trim(),
-        (addr || "").trim(),
-        ch || "WhatsApp",
-        pay || "COD",
-        todayISO(),
-        Math.max(0, Number(ship) || 0),
-        Math.max(0, Number(disc) || 0),
-        req.user.id,
+        orderCode, cust.trim(), (phone || wa || "0700000000").trim(),
+        (wa || phone || "").trim(), (addr || "").trim(), ch || "WhatsApp",
+        pay || "COD", todayISO(), Math.max(0, Number(ship) || 0),
+        Math.max(0, Number(disc) || 0), req.user.id,
       ]
     );
 
-    const orderId = ins.insertId;
+    const orderId = ins.rows[0].id;
     for (const it of cleanItems) {
-      const [[prod]] = await conn.query("SELECT name, price, cost FROM products WHERE id = ?", [it.p]);
+      const prodRes = await client.query("SELECT name, price, cost FROM products WHERE id = $1", [it.p]);
+      const prod = prodRes.rows[0];
       if (!prod) throw new Error("Selected product no longer exists");
 
-      await conn.query(
+      await client.query(
         `INSERT INTO order_items (order_id, product_id, product_name, color, size, qty, unit_price, unit_cost)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [orderId, it.p, prod.name, it.c, it.s, it.q, Number(prod.price), Number(prod.cost)]
       );
-      await conn.query(
-        "UPDATE product_variants SET qty = GREATEST(0, qty - ?) WHERE product_id = ? AND color = ? AND size = ?",
+      await client.query(
+        "UPDATE product_variants SET qty = GREATEST(0, qty - $1) WHERE product_id = $2 AND color = $3 AND size = $4",
         [it.q, it.p, it.c, it.s]
       );
-      await conn.query(
-        "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES (?, ?, ?, ?, ?, ?)",
+      await client.query(
+        "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES ($1, $2, $3, $4, $5, $6)",
         [todayISO(), prod.name, `${it.c} / ${it.s}`, -it.q, `Order ${orderCode}`, req.user.id]
       );
     }
 
-    await conn.commit();
+    await client.query("COMMIT");
     res.json({ ok: true, order_code: orderCode });
   } catch (err) {
-    await conn.rollback();
+    await client.query("ROLLBACK").catch(() => {});
     res.status(400).json({ error: err.message });
   } finally {
-    conn.release();
+    client.release();
   }
 });
 
 router.patch("/orders/:code", requireApiAuth, async (req, res) => {
-  const conn = await pool.getConnection();
+  const client = await pool.connect();
   try {
     const code = req.params.code;
     const { status, restock, courier, trk, wa, cust, phone, addr, ch, pay, ship, disc, cod_settled } = req.body;
 
-    await conn.beginTransaction();
-    const [[order]] = await conn.query("SELECT * FROM orders WHERE order_code = ? FOR UPDATE", [code]);
+    await client.query("BEGIN");
+    const oRes = await client.query("SELECT * FROM orders WHERE order_code = $1 FOR UPDATE", [code]);
+    const order = oRes.rows[0];
     if (!order) throw new Error("Order not found");
 
     const fields = [];
     const vals = [];
+    const add = (col, val) => { vals.push(val); fields.push(`${col} = $${vals.length}`); };
 
     if (status !== undefined && Number(status) !== Number(order.status)) {
       const newSt = Number(status);
-      const [items] = await conn.query("SELECT * FROM order_items WHERE order_id = ?", [order.id]);
+      const { rows: items } = await client.query("SELECT * FROM order_items WHERE order_id = $1", [order.id]);
 
       if (newSt >= 5 && !order.restocked && (newSt === 6 || restock)) {
         for (const it of items) {
           if (it.product_id) {
-            await conn.query(
-              "UPDATE product_variants SET qty = qty + ? WHERE product_id = ? AND color = ? AND size = ?",
+            await client.query(
+              "UPDATE product_variants SET qty = qty + $1 WHERE product_id = $2 AND color = $3 AND size = $4",
               [it.qty, it.product_id, it.color, it.size]
             );
-            await conn.query(
-              "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES (?, ?, ?, ?, ?, ?)",
+            await client.query(
+              "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES ($1, $2, $3, $4, $5, $6)",
               [todayISO(), it.product_name, `${it.color} / ${it.size}`, it.qty, `${newSt === 6 ? "Cancel" : "Return"} ${code}`, req.user.id]
             );
           }
         }
-        fields.push("restocked = 1");
+        add("restocked", true);
       }
 
       if (newSt < 5 && order.restocked) {
         for (const it of items) {
-          const [[vRow]] = await conn.query(
-            "SELECT qty FROM product_variants WHERE product_id = ? AND color = ? AND size = ? FOR UPDATE",
+          const vRes = await client.query(
+            "SELECT qty FROM product_variants WHERE product_id = $1 AND color = $2 AND size = $3 FOR UPDATE",
             [it.product_id, it.color, it.size]
           );
-          if (!vRow || Number(vRow.qty) < it.qty) throw new Error("Not enough stock to reopen this order");
+          if (!vRes.rows[0] || Number(vRes.rows[0].qty) < it.qty) throw new Error("Not enough stock to reopen this order");
         }
         for (const it of items) {
-          await conn.query(
-            "UPDATE product_variants SET qty = qty - ? WHERE product_id = ? AND color = ? AND size = ?",
+          await client.query(
+            "UPDATE product_variants SET qty = qty - $1 WHERE product_id = $2 AND color = $3 AND size = $4",
             [it.qty, it.product_id, it.color, it.size]
           );
-          await conn.query(
-            "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES (?, ?, ?, ?, ?, ?)",
+          await client.query(
+            "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES ($1, $2, $3, $4, $5, $6)",
             [todayISO(), it.product_name, `${it.color} / ${it.size}`, -it.qty, `Reopen ${code}`, req.user.id]
           );
         }
-        fields.push("restocked = 0");
+        add("restocked", false);
       }
 
       if (newSt >= 2 && newSt < 5 && !order.tracking_no && trk === undefined) {
-        fields.push("tracking_no = ?");
-        vals.push("TRK" + Math.floor(480000 + Math.random() * 99999));
+        add("tracking_no", "TRK" + Math.floor(480000 + Math.random() * 99999));
       }
-
-      fields.push("status = ?");
-      vals.push(newSt);
+      add("status", newSt);
     }
 
-    if (cust !== undefined && cust.trim()) { fields.push("cust_name = ?"); vals.push(cust.trim()); }
-    if (phone !== undefined) { fields.push("phone = ?"); vals.push(phone.trim()); }
-    if (wa !== undefined) { fields.push("wa = ?"); vals.push(wa.trim()); }
-    if (addr !== undefined) { fields.push("addr = ?"); vals.push(addr.trim()); }
-    if (ch !== undefined) { fields.push("channel = ?"); vals.push(ch); }
-    if (pay !== undefined) { fields.push("pay_method = ?"); vals.push(pay); }
-    if (ship !== undefined) { fields.push("ship_fee = ?"); vals.push(Math.max(0, Number(ship) || 0)); }
-    if (disc !== undefined) { fields.push("discount = ?"); vals.push(Math.max(0, Number(disc) || 0)); }
-    if (courier !== undefined) { fields.push("courier = ?"); vals.push(courier); }
-    if (trk !== undefined) { fields.push("tracking_no = ?"); vals.push(trk.trim()); }
-    if (cod_settled !== undefined) { fields.push("cod_settled = ?"); vals.push(cod_settled ? 1 : 0); }
+    if (cust !== undefined && cust.trim()) add("cust_name", cust.trim());
+    if (phone !== undefined) add("phone", phone.trim());
+    if (wa !== undefined) add("wa", wa.trim());
+    if (addr !== undefined) add("addr", addr.trim());
+    if (ch !== undefined) add("channel", ch);
+    if (pay !== undefined) add("pay_method", pay);
+    if (ship !== undefined) add("ship_fee", Math.max(0, Number(ship) || 0));
+    if (disc !== undefined) add("discount", Math.max(0, Number(disc) || 0));
+    if (courier !== undefined) add("courier", courier);
+    if (trk !== undefined) add("tracking_no", trk.trim());
+    if (cod_settled !== undefined) add("cod_settled", Boolean(cod_settled));
 
     if (fields.length) {
       vals.push(order.id);
-      await conn.query(`UPDATE orders SET ${fields.join(", ")} WHERE id = ?`, vals);
+      await client.query(`UPDATE orders SET ${fields.join(", ")} WHERE id = $${vals.length}`, vals);
     }
 
-    await conn.commit();
+    await client.query("COMMIT");
     res.json({ ok: true });
   } catch (err) {
-    await conn.rollback();
+    await client.query("ROLLBACK").catch(() => {});
     res.status(400).json({ error: err.message });
   } finally {
-    conn.release();
+    client.release();
   }
 });
 
 router.delete("/orders/:code", requireApiAuth, requireAdmin, async (req, res) => {
   try {
-    await pool.query("DELETE FROM orders WHERE order_code = ?", [req.params.code]);
+    await pool.query("DELETE FROM orders WHERE order_code = $1", [req.params.code]);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -665,9 +614,9 @@ router.post("/orders/settle-cod", requireApiAuth, requireAdmin, async (req, res)
   try {
     const { code } = req.body || {};
     if (code) {
-      await pool.query("UPDATE orders SET cod_settled = 1 WHERE order_code = ? AND pay_method = 'COD'", [code]);
+      await pool.query("UPDATE orders SET cod_settled = TRUE WHERE order_code = $1 AND pay_method = 'COD'", [code]);
     } else {
-      await pool.query("UPDATE orders SET cod_settled = 1 WHERE pay_method = 'COD' AND status IN (3, 4) AND cod_settled = 0");
+      await pool.query("UPDATE orders SET cod_settled = TRUE WHERE pay_method = 'COD' AND status IN (3, 4) AND cod_settled = FALSE");
     }
     res.json({ ok: true });
   } catch (err) {
@@ -675,78 +624,61 @@ router.post("/orders/settle-cod", requireApiAuth, requireAdmin, async (req, res)
   }
 });
 
-// Size / Color Exchange (Restocks old variant, deducts new variant, logs both)
 router.post("/orders/:code/exchange", requireApiAuth, async (req, res) => {
-  const conn = await pool.getConnection();
+  const client = await pool.connect();
   try {
     const code = req.params.code;
     const { itemId, newColor, newSize } = req.body || {};
-    if (!itemId || !newColor || !newSize) {
-      return res.status(400).json({ error: "Item, new color, and new size are required" });
-    }
+    if (!itemId || !newColor || !newSize) return res.status(400).json({ error: "Item, new color, and new size are required" });
 
-    await conn.beginTransaction();
-    const [[order]] = await conn.query("SELECT * FROM orders WHERE order_code = ? FOR UPDATE", [code]);
+    await client.query("BEGIN");
+    const oRes = await client.query("SELECT * FROM orders WHERE order_code = $1 FOR UPDATE", [code]);
+    const order = oRes.rows[0];
     if (!order) throw new Error("Order not found");
-    if (order.status >= 5 || order.restocked) {
-      throw new Error("Cannot exchange items on a returned or cancelled order");
-    }
+    if (order.status >= 5 || order.restocked) throw new Error("Cannot exchange items on a returned or cancelled order");
 
-    const [[item]] = await conn.query(
-      "SELECT * FROM order_items WHERE id = ? AND order_id = ? FOR UPDATE",
-      [Number(itemId), order.id]
-    );
+    const itRes = await client.query("SELECT * FROM order_items WHERE id = $1 AND order_id = $2 FOR UPDATE", [Number(itemId), order.id]);
+    const item = itRes.rows[0];
     if (!item) throw new Error("Order item not found");
     if (!item.product_id) throw new Error("Original product no longer exists in catalog");
-    if (item.color === newColor && item.size === newSize) {
-      throw new Error("Selected color and size are already on this order");
-    }
+    if (item.color === newColor && item.size === newSize) throw new Error("Selected color and size are already on this order");
 
-    // Check stock availability of the new variant
-    const [[targetVar]] = await conn.query(
-      "SELECT qty FROM product_variants WHERE product_id = ? AND color = ? AND size = ? FOR UPDATE",
+    const tRes = await client.query(
+      "SELECT qty FROM product_variants WHERE product_id = $1 AND color = $2 AND size = $3 FOR UPDATE",
       [item.product_id, newColor, newSize]
     );
-    const have = targetVar ? Number(targetVar.qty) : 0;
-    if (have < item.qty) {
-      throw new Error(`Not enough stock for ${newColor} / ${newSize} (need ${item.qty}, only ${have} left)`);
-    }
+    const have = tRes.rows[0] ? Number(tRes.rows[0].qty) : 0;
+    if (have < item.qty) throw new Error(`Not enough stock for ${newColor} / ${newSize} (need ${item.qty}, only ${have} left)`);
 
-    // 1. Return old variant to stock
-    await conn.query(
-      `INSERT INTO product_variants (product_id, color, size, qty) VALUES (?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE qty = qty + ?`,
-      [item.product_id, item.color, item.size, item.qty, item.qty]
+    await client.query(
+      `INSERT INTO product_variants (product_id, color, size, qty) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (product_id, color, size) DO UPDATE SET qty = product_variants.qty + EXCLUDED.qty`,
+      [item.product_id, item.color, item.size, item.qty]
     );
-
-    // 2. Deduct new variant from stock
-    await conn.query(
-      "UPDATE product_variants SET qty = qty - ? WHERE product_id = ? AND color = ? AND size = ?",
+    await client.query(
+      "UPDATE product_variants SET qty = qty - $1 WHERE product_id = $2 AND color = $3 AND size = $4",
       [item.qty, item.product_id, newColor, newSize]
     );
+    await client.query("UPDATE order_items SET color = $1, size = $2 WHERE id = $3", [newColor, newSize, item.id]);
 
-    // 3. Update order item
-    await conn.query("UPDATE order_items SET color = ?, size = ? WHERE id = ?", [newColor, newSize, item.id]);
-
-    // 4. Write audit entries in stock_logs
     const labelOld = `${item.color} / ${item.size}`;
     const labelNew = `${newColor} / ${newSize}`;
-    await conn.query(
-      "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES (?, ?, ?, ?, ?, ?)",
+    await client.query(
+      "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES ($1, $2, $3, $4, $5, $6)",
       [todayISO(), item.product_name, labelOld, item.qty, `Exchange in ${code} → ${labelNew}`, req.user.id]
     );
-    await conn.query(
-      "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES (?, ?, ?, ?, ?, ?)",
+    await client.query(
+      "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES ($1, $2, $3, $4, $5, $6)",
       [todayISO(), item.product_name, labelNew, -item.qty, `Exchange out ${code} ← ${labelOld}`, req.user.id]
     );
 
-    await conn.commit();
+    await client.query("COMMIT");
     res.json({ ok: true });
   } catch (err) {
-    await conn.rollback();
+    await client.query("ROLLBACK").catch(() => {});
     res.status(400).json({ error: err.message });
   } finally {
-    conn.release();
+    client.release();
   }
 });
 
@@ -756,7 +688,7 @@ router.post("/expenses", requireApiAuth, requireAdmin, async (req, res) => {
   try {
     const { d, cat, desc, amt } = req.body;
     await pool.query(
-      "INSERT INTO expenses (exp_date, category, description, amount, created_by) VALUES (?, ?, ?, ?, ?)",
+      "INSERT INTO expenses (exp_date, category, description, amount, created_by) VALUES ($1, $2, $3, $4, $5)",
       [d || todayISO(), cat || "Misc", desc || "", Math.max(0, Number(amt) || 0), req.user.id]
     );
     res.json({ ok: true });
@@ -767,7 +699,7 @@ router.post("/expenses", requireApiAuth, requireAdmin, async (req, res) => {
 
 router.delete("/expenses/:id", requireApiAuth, requireAdmin, async (req, res) => {
   try {
-    await pool.query("DELETE FROM expenses WHERE id = ?", [Number(req.params.id)]);
+    await pool.query("DELETE FROM expenses WHERE id = $1", [Number(req.params.id)]);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -780,8 +712,8 @@ router.post("/suppliers", requireApiAuth, async (req, res) => {
   try {
     const { name, type, phone, city } = req.body;
     if (!name || !name.trim()) return res.status(400).json({ error: "Supplier name required" });
-    await pool.query("INSERT INTO suppliers (name, type, phone, city) VALUES (?, ?, ?, ?)", [
-      name.trim(), type || "Wholesaler", phone || "", city || ""
+    await pool.query("INSERT INTO suppliers (name, type, phone, city) VALUES ($1, $2, $3, $4)", [
+      name.trim(), type || "Wholesaler", phone || "", city || "",
     ]);
     res.json({ ok: true });
   } catch (err) {
@@ -792,9 +724,9 @@ router.post("/suppliers", requireApiAuth, async (req, res) => {
 router.delete("/suppliers/:id", requireApiAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const [[{ cnt }]] = await pool.query("SELECT COUNT(*) AS cnt FROM purchase_batches WHERE supplier_id = ?", [id]);
-    if (cnt > 0) return res.status(400).json({ error: "Supplier has purchase batches and cannot be deleted." });
-    await pool.query("DELETE FROM suppliers WHERE id = ?", [id]);
+    const cntRes = await pool.query("SELECT COUNT(*)::int AS cnt FROM purchase_batches WHERE supplier_id = $1", [id]);
+    if (cntRes.rows[0].cnt > 0) return res.status(400).json({ error: "Supplier has purchase batches and cannot be deleted." });
+    await pool.query("DELETE FROM suppliers WHERE id = $1", [id]);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -804,19 +736,20 @@ router.delete("/suppliers/:id", requireApiAuth, requireAdmin, async (req, res) =
 router.post("/batches", requireApiAuth, async (req, res) => {
   try {
     const { supplier_id, product_id, color, sizes, cost, adv, eta } = req.body;
-    const [[prod]] = await pool.query("SELECT name FROM products WHERE id = ?", [product_id]);
+    const prodRes = await pool.query("SELECT name FROM products WHERE id = $1", [product_id]);
+    const prod = prodRes.rows[0];
     if (!prod) return res.status(400).json({ error: "Product not found" });
 
     const totalQty = Object.values(sizes || {}).reduce((a, b) => a + Math.max(0, Number(b || 0)), 0);
     if (!totalQty) return res.status(400).json({ error: "Enter at least one size quantity" });
 
-    const [[maxRow]] = await pool.query("SELECT COALESCE(MAX(id), 0) AS m FROM purchase_batches");
-    const batchCode = `B-${201 + Number(maxRow.m)}`;
+    const maxRes = await pool.query("SELECT COALESCE(MAX(id), 0)::int AS m FROM purchase_batches");
+    const batchCode = `B-${201 + maxRes.rows[0].m}`;
     const summary = `${prod.name} (${color}) ×${totalQty}`;
 
     await pool.query(
       `INSERT INTO purchase_batches (batch_code, supplier_id, items_summary, product_id, color, size_qty_json, cost, advance, eta, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Ordered')`,
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, 'Ordered')`,
       [batchCode, Number(supplier_id), summary, Number(product_id), color, JSON.stringify(sizes), Math.max(0, Number(cost) || 0), Math.max(0, Number(adv) || 0), eta || todayISO()]
     );
     res.json({ ok: true });
@@ -826,19 +759,21 @@ router.post("/batches", requireApiAuth, async (req, res) => {
 });
 
 router.patch("/batches/:id", requireApiAuth, async (req, res) => {
-  const conn = await pool.getConnection();
+  const client = await pool.connect();
   try {
     const id = Number(req.params.id);
     const { status, updateCost } = req.body;
 
-    await conn.beginTransaction();
-    const [[batch]] = await conn.query("SELECT * FROM purchase_batches WHERE id = ? FOR UPDATE", [id]);
+    await client.query("BEGIN");
+    const bRes = await client.query("SELECT * FROM purchase_batches WHERE id = $1 FOR UPDATE", [id]);
+    const batch = bRes.rows[0];
     if (!batch) throw new Error("Batch not found");
     if (batch.received && status !== "Received") throw new Error("Already received batch cannot be reverted");
 
     let rcv = batch.received;
     if (status === "Received" && !batch.received && batch.product_id) {
-      const [[prod]] = await conn.query("SELECT name FROM products WHERE id = ?", [batch.product_id]);
+      const prodRes = await client.query("SELECT name FROM products WHERE id = $1", [batch.product_id]);
+      const prod = prodRes.rows[0];
       const sizes = parseJson(batch.size_qty_json, {});
       let totalPieces = 0;
 
@@ -846,13 +781,13 @@ router.patch("/batches/:id", requireApiAuth, async (req, res) => {
         const n = Math.max(0, Math.floor(Number(qty) || 0));
         if (n > 0) {
           totalPieces += n;
-          await conn.query(
-            `INSERT INTO product_variants (product_id, color, size, qty) VALUES (?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE qty = qty + ?`,
-            [batch.product_id, batch.color, s, n, n]
+          await client.query(
+            `INSERT INTO product_variants (product_id, color, size, qty) VALUES ($1, $2, $3, $4)
+             ON CONFLICT (product_id, color, size) DO UPDATE SET qty = product_variants.qty + EXCLUDED.qty`,
+            [batch.product_id, batch.color, s, n]
           );
-          await conn.query(
-            "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES (?, ?, ?, ?, ?, ?)",
+          await client.query(
+            "INSERT INTO stock_logs (log_date, product_name, variant_label, qty_change, note, created_by) VALUES ($1, $2, $3, $4, $5, $6)",
             [todayISO(), prod.name, `${batch.color} / ${s}`, n, `Batch ${batch.batch_code}`, req.user.id]
           );
         }
@@ -860,28 +795,28 @@ router.patch("/batches/:id", requireApiAuth, async (req, res) => {
 
       if (updateCost && req.user.role === "admin" && totalPieces > 0 && Number(batch.cost) > 0) {
         const unitCost = Math.round(Number(batch.cost) / totalPieces);
-        await conn.query("UPDATE products SET cost = ? WHERE id = ?", [unitCost, batch.product_id]);
+        await client.query("UPDATE products SET cost = $1 WHERE id = $2", [unitCost, batch.product_id]);
       }
-      rcv = 1;
+      rcv = true;
     }
 
-    await conn.query("UPDATE purchase_batches SET status = ?, received = ? WHERE id = ?", [status, rcv, id]);
-    await conn.commit();
+    await client.query("UPDATE purchase_batches SET status = $1, received = $2 WHERE id = $3", [status, rcv, id]);
+    await client.query("COMMIT");
     res.json({ ok: true });
   } catch (err) {
-    await conn.rollback();
+    await client.query("ROLLBACK").catch(() => {});
     res.status(400).json({ error: err.message });
   } finally {
-    conn.release();
+    client.release();
   }
 });
 
-/* ==================== PLANNER EVENTS & CUSTOMER NOTES ==================== */
+/* ==================== PLANNER & NOTES ==================== */
 
 router.post("/events", requireApiAuth, async (req, res) => {
   try {
     const { t, ty, d } = req.body;
-    await pool.query("INSERT INTO planner_events (title, event_type, event_date) VALUES (?, ?, ?)", [t, ty || "Drop", d || todayISO()]);
+    await pool.query("INSERT INTO planner_events (title, event_type, event_date) VALUES ($1, $2, $3)", [t, ty || "Drop", d || todayISO()]);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -894,12 +829,13 @@ router.patch("/events/:id", requireApiAuth, async (req, res) => {
     const { t, ty, d } = req.body || {};
     const fields = [];
     const vals = [];
-    if (t !== undefined && t.trim()) { fields.push("title = ?"); vals.push(t.trim()); }
-    if (ty !== undefined && ty.trim()) { fields.push("event_type = ?"); vals.push(ty.trim()); }
-    if (d !== undefined && d.trim()) { fields.push("event_date = ?"); vals.push(d.trim()); }
+    const add = (col, val) => { vals.push(val); fields.push(`${col} = $${vals.length}`); };
+    if (t !== undefined && t.trim()) add("title", t.trim());
+    if (ty !== undefined && ty.trim()) add("event_type", ty.trim());
+    if (d !== undefined && d.trim()) add("event_date", d.trim());
     if (!fields.length) return res.json({ ok: true });
     vals.push(id);
-    await pool.query(`UPDATE planner_events SET ${fields.join(", ")} WHERE id = ?`, vals);
+    await pool.query(`UPDATE planner_events SET ${fields.join(", ")} WHERE id = $${vals.length}`, vals);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -908,7 +844,7 @@ router.patch("/events/:id", requireApiAuth, async (req, res) => {
 
 router.delete("/events/:id", requireApiAuth, async (req, res) => {
   try {
-    await pool.query("DELETE FROM planner_events WHERE id = ?", [Number(req.params.id)]);
+    await pool.query("DELETE FROM planner_events WHERE id = $1", [Number(req.params.id)]);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -918,8 +854,8 @@ router.delete("/events/:id", requireApiAuth, async (req, res) => {
 router.put("/notes/:phone", requireApiAuth, async (req, res) => {
   try {
     await pool.query(
-      "INSERT INTO customer_notes (phone, note) VALUES (?, ?) ON DUPLICATE KEY UPDATE note = ?",
-      [req.params.phone, req.body.note || "", req.body.note || ""]
+      "INSERT INTO customer_notes (phone, note) VALUES ($1, $2) ON CONFLICT (phone) DO UPDATE SET note = EXCLUDED.note",
+      [req.params.phone, req.body.note || ""]
     );
     res.json({ ok: true });
   } catch (err) {
@@ -927,7 +863,7 @@ router.put("/notes/:phone", requireApiAuth, async (req, res) => {
   }
 });
 
-/* ==================== SETTINGS & MULTI-USER MANAGEMENT ==================== */
+/* ==================== SETTINGS & USERS ==================== */
 
 router.put("/settings", requireApiAuth, requireAdmin, async (req, res) => {
   try {
@@ -936,20 +872,9 @@ router.put("/settings", requireApiAuth, requireAdmin, async (req, res) => {
 
     await pool.query(
       `UPDATE shop_settings
-       SET name = ?, phone = ?, addr = ?, bank = ?, bank_name = ?, bank_branch = ?, bank_acc_name = ?, bank_acc_no = ?, note = ?, currency = ?
+       SET name = $1, phone = $2, addr = $3, bank = $4, bank_name = $5, bank_branch = $6, bank_acc_name = $7, bank_acc_no = $8, note = $9, currency = $10
        WHERE id = 1`,
-      [
-        name || "Mivora",
-        phone || "",
-        addr || "",
-        summaryBank,
-        bank_name || "",
-        bank_branch || "",
-        bank_acc_name || "",
-        bank_acc_no || "",
-        note || "",
-        currency || "LKR",
-      ]
+      [name || "Mivora", phone || "", addr || "", summaryBank, bank_name || "", bank_branch || "", bank_acc_name || "", bank_acc_no || "", note || "", currency || "LKR"]
     );
     res.json({ ok: true });
   } catch (err) {
@@ -964,47 +889,37 @@ router.post("/users", requireApiAuth, requireAdmin, async (req, res) => {
     if (String(password).length < 6) return res.status(400).json({ error: "Password must be at least 6 characters" });
 
     const hash = await bcrypt.hash(password, 10);
-    await pool.query("INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)", [
-      name.trim(), email.trim().toLowerCase(), hash, role === "admin" ? "admin" : "staff"
+    await pool.query("INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4)", [
+      name.trim(), email.trim().toLowerCase(), hash, role === "admin" ? "admin" : "staff",
     ]);
     res.json({ ok: true });
   } catch (err) {
-    if (err.code === "ER_DUP_ENTRY") return res.status(400).json({ error: "Email already exists" });
+    if (err.code === "23505") return res.status(400).json({ error: "Email already exists" });
     res.status(500).json({ error: err.message });
   }
 });
 
-// Admin edit user role / name / reset password
 router.patch("/users/:id", requireApiAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
     const { name, role, password } = req.body || {};
     const fields = [];
     const vals = [];
+    const add = (col, val) => { vals.push(val); fields.push(`${col} = $${vals.length}`); };
 
-    if (name !== undefined && name.trim()) {
-      fields.push("name = ?");
-      vals.push(name.trim());
-    }
+    if (name !== undefined && name.trim()) add("name", name.trim());
     if (role !== undefined) {
-      if (id === req.user.id && role !== "admin") {
-        return res.status(400).json({ error: "You cannot demote your own admin account" });
-      }
-      fields.push("role = ?");
-      vals.push(role === "admin" ? "admin" : "staff");
+      if (id === req.user.id && role !== "admin") return res.status(400).json({ error: "You cannot demote your own admin account" });
+      add("role", role === "admin" ? "admin" : "staff");
     }
     if (password !== undefined && String(password).length > 0) {
-      if (String(password).length < 6) {
-        return res.status(400).json({ error: "Password must be at least 6 characters" });
-      }
-      const hash = await bcrypt.hash(String(password), 10);
-      fields.push("password_hash = ?");
-      vals.push(hash);
+      if (String(password).length < 6) return res.status(400).json({ error: "Password must be at least 6 characters" });
+      add("password_hash", await bcrypt.hash(String(password), 10));
     }
 
     if (!fields.length) return res.json({ ok: true });
     vals.push(id);
-    await pool.query(`UPDATE users SET ${fields.join(", ")} WHERE id = ?`, vals);
+    await pool.query(`UPDATE users SET ${fields.join(", ")} WHERE id = $${vals.length}`, vals);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1015,48 +930,42 @@ router.delete("/users/:id", requireApiAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (id === req.user.id) return res.status(400).json({ error: "Cannot delete your own account" });
-    await pool.query("DELETE FROM users WHERE id = ?", [id]);
+    await pool.query("DELETE FROM users WHERE id = $1", [id]);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-/* ==================== FULL MYSQL JSON BACKUP (ADMIN) ==================== */
+/* ==================== BACKUP, RESTORE & CLEAR ==================== */
+
+const BACKUP_TABLES = [
+  "shop_settings",
+  "suppliers",
+  "products",
+  "product_variants",
+  "orders",
+  "order_items",
+  "expenses",
+  "stock_logs",
+  "purchase_batches",
+  "planner_events",
+  "customer_notes",
+];
 
 router.get("/admin/backup", requireApiAuth, requireAdmin, async (req, res) => {
   try {
-    const tables = [
-      "shop_settings",
-      "products",
-      "product_variants",
-      "orders",
-      "order_items",
-      "expenses",
-      "stock_logs",
-      "suppliers",
-      "purchase_batches",
-      "planner_events",
-      "customer_notes",
-    ];
     const data = {};
-    for (const tbl of tables) {
-      const [rows] = await pool.query(`SELECT * FROM ${tbl}`);
+    for (const tbl of BACKUP_TABLES) {
+      const { rows } = await pool.query(`SELECT * FROM ${tbl}`);
       data[tbl] = rows;
     }
-    const [users] = await pool.query("SELECT id, name, email, role, active, created_at FROM users");
+    const { rows: users } = await pool.query("SELECT id, name, email, role, active, created_at FROM users");
     data.users = users;
 
-    const payload = {
-      app: "Mivora Studio",
-      version: "2.5",
-      exported_at: new Date().toISOString(),
-      tables: data,
-    };
-
     res.setHeader("Content-Type", "application/json");
-    res.setHeader("Content-Disposition", `attachment; filename="mivora-mysql-backup-${todayISO()}.json"`);
-    res.send(JSON.stringify(payload, null, 2));
+    res.setHeader("Content-Disposition", `attachment; filename="mivora-supabase-backup-${todayISO()}.json"`);
+    res.send(JSON.stringify({ app: "Mivora Studio", version: "3.0-pg", exported_at: new Date().toISOString(), tables: data }, null, 2));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1068,118 +977,96 @@ router.post("/admin/restore", requireApiAuth, requireAdmin, async (req, res) => 
     return res.status(400).json({ error: "Invalid Mivora Studio backup file." });
   }
 
-  const ALLOWED_TABLES = [
-    "shop_settings",
-    "products",
-    "product_variants",
-    "orders",
-    "order_items",
-    "expenses",
-    "stock_logs",
-    "suppliers",
-    "purchase_batches",
-    "planner_events",
-    "customer_notes",
-  ];
-
-  const conn = await pool.getConnection();
+  const client = await pool.connect();
   try {
-    await conn.beginTransaction();
-    await conn.query("SET FOREIGN_KEY_CHECKS = 0");
+    await client.query("BEGIN");
 
-    for (const tbl of ALLOWED_TABLES) {
+    // Delete in reverse foreign-key order
+    for (const tbl of [...BACKUP_TABLES].reverse()) {
+      await client.query(`DELETE FROM ${tbl}`);
+    }
+
+    // Insert in parent-first order
+    for (const tbl of BACKUP_TABLES) {
       const rows = backup.tables[tbl];
-      if (!Array.isArray(rows)) continue;
+      if (!Array.isArray(rows) || !rows.length) continue;
 
-      // Read valid columns from live schema so extra/missing keys never break SQL
-      const [colRows] = await conn.query(`SHOW COLUMNS FROM \`${tbl}\``);
-      const validCols = new Set(colRows.map((c) => c.Field));
-
-      await conn.query(`DELETE FROM \`${tbl}\``);
+      const colRes = await client.query(
+        "SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1",
+        [tbl]
+      );
+      const colTypes = new Map(colRes.rows.map((c) => [c.column_name, c.data_type]));
 
       for (const row of rows) {
-        const keys = Object.keys(row).filter((k) => validCols.has(k));
+        const keys = Object.keys(row).filter((k) => colTypes.has(k));
         if (!keys.length) continue;
 
         const vals = keys.map((k) => {
-          const val = row[k];
-          if (val !== null && typeof val === "object") return JSON.stringify(val);
+          let val = row[k];
+          const dt = colTypes.get(k);
+          if (dt === "boolean") return Boolean(val);
+          if (dt === "jsonb" && val !== null && typeof val !== "string") return JSON.stringify(val);
           return val;
         });
 
-        const colSql = keys.map((k) => `\`${k}\``).join(", ");
-        const placeholders = keys.map(() => "?").join(", ");
-        await conn.query(`INSERT INTO \`${tbl}\` (${colSql}) VALUES (${placeholders})`, vals);
+        const colSql = keys.map((k) => `"${k}"`).join(", ");
+        const phSql = keys.map((_, i) => `$${i + 1}`).join(", ");
+        await client.query(`INSERT INTO ${tbl} (${colSql}) VALUES (${phSql})`, vals);
+      }
+
+      // Sync SERIAL sequence after explicit ID inserts
+      if (colTypes.has("id") && tbl !== "shop_settings") {
+        await client.query(`SELECT setval(pg_get_serial_sequence('${tbl}', 'id'), COALESCE((SELECT MAX(id) FROM ${tbl}), 1), true)`);
       }
     }
 
-    await conn.query("SET FOREIGN_KEY_CHECKS = 1");
-    await conn.commit();
+    await client.query("COMMIT");
     res.json({ ok: true });
   } catch (err) {
-    await conn.rollback();
-    await conn.query("SET FOREIGN_KEY_CHECKS = 1").catch(() => {});
+    await client.query("ROLLBACK").catch(() => {});
     res.status(400).json({ error: "Restore failed: " + err.message });
   } finally {
-    conn.release();
+    client.release();
   }
 });
-
-/* ==================== ADMIN CLEAR ==================== */
 
 router.post("/admin/clear", requireApiAuth, requireAdmin, async (req, res) => {
-  const conn = await pool.getConnection();
   try {
-    const [imgs] = await conn.query("SELECT image_url FROM products WHERE image_url IS NOT NULL");
-    await conn.beginTransaction();
-    await conn.query("SET FOREIGN_KEY_CHECKS = 0");
-    for (const tbl of ["order_items", "orders", "product_variants", "products", "expenses", "stock_logs", "purchase_batches", "suppliers", "planner_events", "customer_notes"]) {
-      await conn.query(`TRUNCATE TABLE ${tbl}`);
-    }
-    await conn.query("SET FOREIGN_KEY_CHECKS = 1");
-    await conn.commit();
-    imgs.forEach((r) => removeUploadedImage(r.image_url));
+    const { rows: imgs } = await pool.query("SELECT image_url FROM products WHERE image_url IS NOT NULL");
+    await pool.query(
+      "TRUNCATE TABLE order_items, orders, product_variants, products, expenses, stock_logs, purchase_batches, suppliers, planner_events, customer_notes RESTART IDENTITY CASCADE"
+    );
+    await Promise.all(imgs.map((r) => deleteFromSupabase(r.image_url)));
     res.json({ ok: true });
   } catch (err) {
-    await conn.rollback();
     res.status(500).json({ error: err.message });
-  } finally {
-    conn.release();
   }
 });
 
-/* ==================== PUBLIC ORDER TRACKING (NO LOGIN) ==================== */
+/* ==================== PUBLIC ORDER TRACKING ==================== */
 
 router.get("/public/track", async (req, res) => {
   try {
     const code = String(req.query.code || "").trim().toUpperCase();
     const rawPhone = String(req.query.phone || "").replace(/\D/g, "");
-    if (!code || rawPhone.length < 9) {
-      return res.status(400).json({ error: "Enter a valid Order ID and Phone Number" });
-    }
+    if (!code || rawPhone.length < 9) return res.status(400).json({ error: "Enter a valid Order ID and Phone Number" });
 
     const tail9 = rawPhone.slice(-9);
-    const [[order]] = await pool.query("SELECT * FROM orders WHERE UPPER(order_code) = ? LIMIT 1", [code]);
-    if (!order) {
-      return res.status(404).json({ error: "Order not found. Check your Order ID and Phone Number." });
-    }
+    const oRes = await pool.query("SELECT * FROM orders WHERE UPPER(order_code) = $1 LIMIT 1", [code]);
+    const order = oRes.rows[0];
+    if (!order) return res.status(404).json({ error: "Order not found. Check your Order ID and Phone Number." });
 
     const dbPhone = String(order.phone || "").replace(/\D/g, "").slice(-9);
     const dbWa = String(order.wa || "").replace(/\D/g, "").slice(-9);
-    if (tail9 !== dbPhone && tail9 !== dbWa) {
-      return res.status(404).json({ error: "Order not found. Check your Order ID and Phone Number." });
-    }
+    if (tail9 !== dbPhone && tail9 !== dbWa) return res.status(404).json({ error: "Order not found. Check your Order ID and Phone Number." });
 
-    const [items] = await pool.query(
-      "SELECT product_name, color, size, qty, unit_price FROM order_items WHERE order_id = ?",
-      [order.id]
-    );
-    const [[shop]] = await pool.query("SELECT name, phone, currency FROM shop_settings WHERE id = 1");
+    const { rows: items } = await pool.query("SELECT product_name, color, size, qty, unit_price FROM order_items WHERE order_id = $1", [order.id]);
+    const sRes = await pool.query("SELECT name, phone, currency FROM shop_settings WHERE id = 1");
+    const shop = sRes.rows[0];
 
     const subtotal = items.reduce((s, i) => s + Number(i.unit_price) * Number(i.qty), 0);
     const total = subtotal + Number(order.ship_fee || 0) - Number(order.discount || 0);
 
-    // Return only privacy-safe customer info (first name only, no home address)
     res.json({
       id: order.order_code,
       firstName: String(order.cust_name || "").trim().split(" ")[0] || "Customer",
@@ -1194,7 +1081,7 @@ router.get("/public/track", async (req, res) => {
       shopPhone: (shop && shop.phone) || "",
       items: items.map((i) => ({ name: i.product_name, c: i.color, s: i.size, q: Number(i.qty) })),
     });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: "Unable to look up order right now" });
   }
 });

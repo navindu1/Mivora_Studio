@@ -9,7 +9,7 @@ function signToken(user) {
     name: user.name,
     email: user.email,
     role: user.role,
-    exp: Date.now() + 1000 * 60 * 60 * 24 * 30, // 30 days
+    exp: Date.now() + 1000 * 60 * 60 * 24 * 30,
   };
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const sig = crypto.createHmac("sha256", SECRET()).update(encoded).digest("base64url");
@@ -35,13 +35,12 @@ function getUserFromReq(req) {
   return verifyToken(req.cookies?.mv_session);
 }
 
-// Verify session user still exists, is active, and has current DB role/name
 async function getLiveUser(req) {
   const tokenUser = getUserFromReq(req);
   if (!tokenUser || !tokenUser.id) return null;
 
-  const [rows] = await pool.query(
-    "SELECT id, name, email, role FROM users WHERE id = ? AND active = 1 LIMIT 1",
+  const { rows } = await pool.query(
+    "SELECT id, name, email, role FROM users WHERE id = $1 AND active = TRUE LIMIT 1",
     [tokenUser.id]
   );
   return rows[0] || null;
@@ -56,7 +55,7 @@ async function requirePageAuth(req, res, next) {
     }
     req.user = user;
     return next();
-  } catch (err) {
+  } catch {
     return res.redirect("/login");
   }
 }
@@ -70,7 +69,7 @@ async function requireApiAuth(req, res, next) {
     }
     req.user = user;
     return next();
-  } catch (err) {
+  } catch {
     return res.status(500).json({ error: "Authentication check failed" });
   }
 }

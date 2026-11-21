@@ -1,29 +1,50 @@
 const multer = require("multer");
 const path = require("path");
-const fs = require("fs");
+const crypto = require("crypto");
+const { createClient } = require("@supabase/supabase-js");
 
-const UPLOAD_DIR = path.join(__dirname, "..", "public", "uploads", "products");
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+const BUCKET = "products";
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, UPLOAD_DIR),
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase() || ".jpg";
-    const safeName = `prod-${Date.now()}-${Math.round(Math.random() * 1e6)}${ext}`;
-    cb(null, safeName);
+const supabase =
+  process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+        auth: { persistSession: false },
+      })
+    : null;
+
+const uploadProductImage = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 4 * 1024 * 1024 }, // 4MB (safe under Vercel 4.5MB limit)
+  fileFilter: (req, file, cb) => {
+    const ok = /^image\/(jpeg|jpg|png|webp|gif)$/i.test(file.mimetype);
+    cb(ok ? null : new Error("Only JPG, PNG, WebP, or GIF images are allowed"), ok);
   },
 });
 
-const fileFilter = (req, file, cb) => {
-  const allowed = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
-  if (allowed.includes(file.mimetype)) cb(null, true);
-  else cb(new Error("Only JPG, PNG, and WebP images are allowed"));
-};
+async function uploadToSupabase(file) {
+  if (!file) return null;
+  if (!supabase) throw new Error("Supabase Storage env vars (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY) are missing");
 
-const uploadProductImage = multer({
-  storage,
-  fileFilter,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB max
-});
+  const ext = (path.extname(file.originalname) || ".jpg").toLowerCase();
+  const filename = `prod-${Date.now()}-${crypto.randomBytes(4).toString("hex")}${ext}`;
 
-module.exports = { uploadProductImage };
+  const { error } = await supabase.storage.from(BUCKET).upload(filename, file.buffer, {
+    contentType: file.mimetype,
+    upsert: false,
+  });
+  if (error) throw new Error("Image upload failed: " + error.message);
+
+  const { data } = supabase.storage.from(BUCKET).getPublicUrl(filename);
+  return data.publicUrl;
+}
+
+async function deleteFromSupabase(publicUrl) {
+  if (!supabase || !publicUrl) return;
+  const marker = `/storage/v1/object/public/${BUCKET}/`;
+  const idx = publicUrl.indexOf(marker);
+  if (idx === -1) return;
+  const filePath = decodeURIComponent(publicUrl.slice(idx + marker.length));
+  await supabase.storage.from(BUCKET).remove([filePath]).catch(() => {});
+}
+
+module.exports = { uploadProductImage, uploadToSupabase, deleteFromSupabase };
