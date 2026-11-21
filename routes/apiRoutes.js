@@ -163,7 +163,9 @@ router.get("/bootstrap", requireApiAuth, async (req, res) => {
       price: Number(p.price),
       thr: Number(p.thr),
       cols: parseJson(p.colors_json, []),
+      sizes: parseJson(p.sizes_json, SZ),
       img: p.image_url || "",
+      imgs: parseJson(p.color_images_json, {}),
       arch: Boolean(p.archived),
       v: variantsByProd[p.id] || {},
     }));
@@ -262,20 +264,46 @@ router.get("/bootstrap", requireApiAuth, async (req, res) => {
   }
 });
 
-/* ==================== PRODUCTS & IMAGES ==================== */
+/* ==================== PRODUCTS, SIZES & COLOR PHOTOS ==================== */
+
+function normalizeList(input, fallback) {
+  let arr = [];
+  if (Array.isArray(input)) arr = input;
+  else if (typeof input === "string") {
+    try {
+      const parsed = JSON.parse(input);
+      arr = Array.isArray(parsed) ? parsed : input.split(",");
+    } catch {
+      arr = input.split(",");
+    }
+  }
+  const clean = [...new Set(arr.map((s) => String(s || "").trim()).filter(Boolean))];
+  return clean.length ? clean : fallback;
+}
+
+function collectAllProductUrls(imageUrl, colorImagesJson) {
+  const urls = new Set();
+  if (imageUrl) urls.add(imageUrl);
+  const map = parseJson(colorImagesJson, {});
+  Object.values(map).forEach((arr) => {
+    if (Array.isArray(arr)) arr.forEach((u) => { if (u) urls.add(u); });
+  });
+  return [...urls];
+}
 
 router.post("/products", requireApiAuth, uploadProductImage.single("image"), async (req, res) => {
   const client = await pool.connect();
   let uploadedUrl = null;
   try {
-    const { name, cat, cost, price, thr, colors, sizes } = req.body;
+    const { name, cat, cost, price, thr, colors, sizesList, sizes } = req.body;
     if (!name || !name.trim()) return res.status(400).json({ error: "Product name required" });
 
-    const colorList = [...new Set((colors || "Black").split(",").map((s) => s.trim()).filter(Boolean))];
-    if (!colorList.length) colorList.push("Black");
+    const colorList = normalizeList(colors, ["Black"]);
+    const activeSizes = normalizeList(sizesList, ["S", "M", "L"]);
     const sizeQty = parseJson(sizes, {});
 
     if (req.file) uploadedUrl = await uploadToSupabase(req.file);
+    const colorImgs = uploadedUrl ? { [colorList[0]]: [uploadedUrl] } : {};
 
     await client.query("BEGIN");
     const maxRes = await client.query("SELECT COALESCE(MAX(id), 0)::int AS max_id FROM products");
@@ -283,18 +311,20 @@ router.post("/products", requireApiAuth, uploadProductImage.single("image"), asy
     const sku = `MV-${prefix}${101 + maxRes.rows[0].max_id}`;
 
     const ins = await client.query(
-      `INSERT INTO products (name, cat, sku, cost, price, thr, colors_json, image_url)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8) RETURNING id`,
+      `INSERT INTO products (name, cat, sku, cost, price, thr, colors_json, sizes_json, image_url, color_images_json)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9, $10::jsonb) RETURNING id`,
       [
         name.trim(), (cat || "General").trim(), sku,
         Math.max(0, Number(cost) || 0), Math.max(0, Number(price) || 0),
-        Math.max(0, Number(thr) || 10), JSON.stringify(colorList), uploadedUrl,
+        Math.max(0, Number(thr) || 10),
+        JSON.stringify(colorList), JSON.stringify(activeSizes),
+        uploadedUrl, JSON.stringify(colorImgs),
       ]
     );
 
     const pid = ins.rows[0].id;
     for (const c of colorList) {
-      for (const s of SZ) {
+      for (const s of activeSizes) {
         const q = Math.max(0, Math.floor(Number(sizeQty[s]) || 0));
         await client.query(
           "INSERT INTO product_variants (product_id, color, size, qty) VALUES ($1, $2, $3, $4)",
@@ -341,21 +371,35 @@ router.patch("/products/:id", requireApiAuth, uploadProductImage.single("image")
     if (req.body.thr !== undefined) add("thr", Math.max(0, Number(req.body.thr) || 0));
     if (req.body.archived !== undefined) add("archived", Boolean(req.body.archived));
 
+    const currentColors = parseJson(existing.colors_json, ["Black"]);
+    const currentSizes = parseJson(existing.sizes_json, SZ);
+    let nextColors = currentColors;
+    let nextSizes = currentSizes;
+    let syncVariants = false;
+
     if (req.body.colors !== undefined) {
-      const colorList = [...new Set(String(req.body.colors).split(",").map((s) => s.trim()).filter(Boolean))];
-      if (colorList.length) {
-        add("colors_json", JSON.stringify(colorList), "::jsonb");
-        await client.query(
-          "DELETE FROM product_variants WHERE product_id = $1 AND NOT (color = ANY($2::text[]))",
-          [id, colorList]
-        );
-        for (const c of colorList) {
-          for (const s of SZ) {
-            await client.query(
-              "INSERT INTO product_variants (product_id, color, size, qty) VALUES ($1, $2, $3, 0) ON CONFLICT (product_id, color, size) DO NOTHING",
-              [id, c, s]
-            );
-          }
+      nextColors = normalizeList(req.body.colors, currentColors);
+      add("colors_json", JSON.stringify(nextColors), "::jsonb");
+      syncVariants = true;
+    }
+
+    if (req.body.sizesList !== undefined) {
+      nextSizes = normalizeList(req.body.sizesList, currentSizes);
+      add("sizes_json", JSON.stringify(nextSizes), "::jsonb");
+      syncVariants = true;
+    }
+
+    if (syncVariants) {
+      await client.query(
+        "DELETE FROM product_variants WHERE product_id = $1 AND (NOT (color = ANY($2::text[])) OR NOT (size = ANY($3::text[])))",
+        [id, nextColors, nextSizes]
+      );
+      for (const c of nextColors) {
+        for (const s of nextSizes) {
+          await client.query(
+            "INSERT INTO product_variants (product_id, color, size, qty) VALUES ($1, $2, $3, 0) ON CONFLICT (product_id, color, size) DO NOTHING",
+            [id, c, s]
+          );
         }
       }
     }
@@ -383,15 +427,105 @@ router.patch("/products/:id", requireApiAuth, uploadProductImage.single("image")
   }
 });
 
+// Upload a photo for a specific colorway
+router.post("/products/:id/photos", requireApiAuth, uploadProductImage.single("image"), async (req, res) => {
+  const client = await pool.connect();
+  let uploadedUrl = null;
+  try {
+    const id = Number(req.params.id);
+    const color = String(req.body.color || "").trim();
+    if (!req.file) return res.status(400).json({ error: "Please select an image file" });
+
+    uploadedUrl = await uploadToSupabase(req.file);
+
+    await client.query("BEGIN");
+    const exRes = await client.query("SELECT colors_json, image_url, color_images_json FROM products WHERE id = $1 FOR UPDATE", [id]);
+    const existing = exRes.rows[0];
+    if (!existing) throw new Error("Product not found");
+
+    const cols = parseJson(existing.colors_json, ["Black"]);
+    const targetColor = color || cols[0] || "Default";
+    const map = parseJson(existing.color_images_json, {});
+    if (!Array.isArray(map[targetColor])) map[targetColor] = [];
+    map[targetColor].push(uploadedUrl);
+
+    const coverUrl = existing.image_url || uploadedUrl;
+    await client.query(
+      "UPDATE products SET color_images_json = $1::jsonb, image_url = $2 WHERE id = $3",
+      [JSON.stringify(map), coverUrl, id]
+    );
+
+    await client.query("COMMIT");
+    res.json({ ok: true, url: uploadedUrl, imgs: map });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    if (uploadedUrl) await deleteFromSupabase(uploadedUrl);
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
+// Delete a single photo from a colorway
+router.delete("/products/:id/photos", requireApiAuth, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const id = Number(req.params.id);
+    const { color, url } = req.body || {};
+    if (!url) return res.status(400).json({ error: "Photo URL required" });
+
+    await client.query("BEGIN");
+    const exRes = await client.query("SELECT image_url, color_images_json FROM products WHERE id = $1 FOR UPDATE", [id]);
+    const existing = exRes.rows[0];
+    if (!existing) throw new Error("Product not found");
+
+    const map = parseJson(existing.color_images_json, {});
+    if (color && Array.isArray(map[color])) {
+      map[color] = map[color].filter((u) => u !== url);
+      if (!map[color].length) delete map[color];
+    } else {
+      Object.keys(map).forEach((k) => {
+        if (Array.isArray(map[k])) {
+          map[k] = map[k].filter((u) => u !== url);
+          if (!map[k].length) delete map[k];
+        }
+      });
+    }
+
+    let nextCover = existing.image_url;
+    if (nextCover === url) {
+      const remaining = Object.values(map).flat().filter(Boolean);
+      nextCover = remaining[0] || null;
+    }
+
+    await client.query(
+      "UPDATE products SET color_images_json = $1::jsonb, image_url = $2 WHERE id = $3",
+      [JSON.stringify(map), nextCover, id]
+    );
+    await client.query("COMMIT");
+
+    await deleteFromSupabase(url);
+    res.json({ ok: true, imgs: map });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
 router.delete("/products/:id", requireApiAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
     const cntRes = await pool.query("SELECT COUNT(*)::int AS cnt FROM order_items WHERE product_id = $1", [id]);
     if (cntRes.rows[0].cnt > 0) return res.status(400).json({ error: "Product is used in orders. Archive it instead." });
 
-    const exRes = await pool.query("SELECT image_url FROM products WHERE id = $1", [id]);
+    const exRes = await pool.query("SELECT image_url, color_images_json FROM products WHERE id = $1", [id]);
     await pool.query("DELETE FROM products WHERE id = $1", [id]);
-    if (exRes.rows[0]?.image_url) await deleteFromSupabase(exRes.rows[0].image_url);
+    if (exRes.rows[0]) {
+      const urls = collectAllProductUrls(exRes.rows[0].image_url, exRes.rows[0].color_images_json);
+      await Promise.all(urls.map((u) => deleteFromSupabase(u)));
+    }
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1032,11 +1166,12 @@ router.post("/admin/restore", requireApiAuth, requireAdmin, async (req, res) => 
 
 router.post("/admin/clear", requireApiAuth, requireAdmin, async (req, res) => {
   try {
-    const { rows: imgs } = await pool.query("SELECT image_url FROM products WHERE image_url IS NOT NULL");
+    const { rows: prods } = await pool.query("SELECT image_url, color_images_json FROM products");
     await pool.query(
       "TRUNCATE TABLE order_items, orders, product_variants, products, expenses, stock_logs, purchase_batches, suppliers, planner_events, customer_notes RESTART IDENTITY CASCADE"
     );
-    await Promise.all(imgs.map((r) => deleteFromSupabase(r.image_url)));
+    const allUrls = prods.flatMap((r) => collectAllProductUrls(r.image_url, r.color_images_json));
+    await Promise.all(allUrls.map((u) => deleteFromSupabase(u)));
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

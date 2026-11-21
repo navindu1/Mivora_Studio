@@ -65,76 +65,491 @@ async function doChangePwd() {
 
 /* ==================== PRODUCTS (FULL EDIT + PHOTO + MATRIX) ==================== */
 
-function prdM() {
-  mdl(
-    "Add Product",
-    `<div class="fr">${fld("Product Name", "a1")}${fld("Category", "a2", "text", "Tops")}${fld("Cost Price", "a3", "number")}${fld("Selling Price", "a4", "number")}${fld("Low-Stock Alert", "a5", "number", 10)}${fld("Colorways", "a6", "text", "Black, Ivory")}</div>` +
-      `<label class="mu" style="display:grid;gap:4px;margin-bottom:10px;font-size:11px;font-weight:600">Product Photo<input type="file" id="aImg" accept="image/*"></label>` +
-      `<small class="mu" style="font-weight:600">Starting Stock by Size</small>` +
-      `<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0 12px">${SZ.map((s) => `<label class="mu">${s}<input type="number" min="0" id="z${s}" value="3"></label>`).join("")}</div>`,
-    "addP()"
+/* ==================== CURVED COLOR & SIZE TAG PICKERS ==================== */
+
+const TAG_STATE = {
+  addCols: ["Black", "Ivory"],
+  addSizes: ["S", "M", "L"],
+  addPhotos: {}, // { [color]: [{ file, preview }] }
+  editCols: [],
+  editSizes: [],
+  mxColor: "",
+  mxIdx: 0,
+};
+
+const PRESET_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Free"];
+
+function renderColorTagPicker(stateKey, boxId, onUpdateFn) {
+  const list = TAG_STATE[stateKey] || [];
+  return (
+    `<div class="tag-field">` +
+      `<div class="tag-head">` +
+        `<span class="tag-head-lbl">Colorways</span>` +
+        `<div class="tag-head-acts">` +
+          `<button type="button" class="tag-mini-btn" onclick="clearColorTags('${stateKey}','${boxId}',${onUpdateFn})">Clear all</button>` +
+        `</div>` +
+      `</div>` +
+      `<div class="tag-box" onclick="this.querySelector('input').focus()">` +
+        list.map((c) =>
+          `<span class="tag-pill"><i class="sw-dot" style="background:${colHex(c)}"></i>${E(c)}<button type="button" data-c="${E(c)}" onclick="event.stopPropagation();rmColorTag('${stateKey}',this.dataset.c,'${boxId}',${onUpdateFn})">×</button></span>`
+        ).join("") +
+        `<input class="tag-input" id="${boxId}_inp" placeholder="Type color (e.g. Red, Sage)…" autocomplete="off" ` +
+          `oninput="showColorSug('${stateKey}','${boxId}',this.value,${onUpdateFn})" ` +
+          `onfocus="showColorSug('${stateKey}','${boxId}',this.value,${onUpdateFn})" ` +
+          `onkeydown="handleColorTagKey(event,'${stateKey}','${boxId}',${onUpdateFn})">` +
+      `</div>` +
+      `<div class="tag-sug" id="${boxId}_sug"></div>` +
+    `</div>`
   );
 }
 
-async function addP() {
-  const name = v("a1").trim();
-  if (!name) return showAlert("Please enter a product name before saving.", { title: "Missing Product Name", type: "wn" });
-  const sizes = {};
-  SZ.forEach((s) => (sizes[s] = +v("z" + s) || 0));
+function showColorSug(stateKey, boxId, query, onUpdateFn) {
+  const sug = document.getElementById(boxId + "_sug");
+  if (!sug) return;
+  const q = String(query || "").trim().toLowerCase();
+  const existing = new Set((TAG_STATE[stateKey] || []).map((x) => x.toLowerCase()));
+  const matches = COLOR_LIST.filter(([name]) => !existing.has(name.toLowerCase()) && (!q || name.toLowerCase().includes(q))).slice(0, 14);
 
-  const fd = new FormData();
-  fd.append("name", name);
-  fd.append("cat", v("a2") || "General");
-  fd.append("cost", v("a3") || 0);
-  fd.append("price", v("a4") || 0);
-  fd.append("thr", v("a5") || 10);
-  fd.append("colors", v("a6") || "Black");
-  fd.append("sizes", JSON.stringify(sizes));
-  const file = $("#aImg").files[0];
-  if (file) fd.append("image", file);
+  let html = matches
+    .map(([name, hex]) => `<button type="button" class="tag-sug-item" data-c="${E(name)}" onmousedown="event.preventDefault();addColorTag('${stateKey}',this.dataset.c,'${boxId}',${onUpdateFn})"><i style="background:${hex}"></i>${E(name)}</button>`)
+    .join("");
+
+  if (q && !existing.has(q) && !matches.some(([n]) => n.toLowerCase() === q)) {
+    const cap = query.trim().replace(/\b\w/g, (ch) => ch.toUpperCase());
+    html = `<button type="button" class="tag-sug-item" data-c="${E(cap)}" onmousedown="event.preventDefault();addColorTag('${stateKey}',this.dataset.c,'${boxId}',${onUpdateFn})"><i style="background:${colHex(cap)}"></i>+ Add "${E(cap)}"</button>` + html;
+  }
+
+  sug.innerHTML = html;
+  sug.classList.toggle("on", Boolean(html));
+}
+
+function hideAllTagSugs() {
+  document.querySelectorAll(".tag-sug.on").forEach((el) => el.classList.remove("on"));
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".tag-field")) hideAllTagSugs();
+});
+
+function handleColorTagKey(e, stateKey, boxId, onUpdateFn) {
+  if (e.key === "Enter" || e.key === ",") {
+    e.preventDefault();
+    const val = e.target.value.replace(/,/g, "").trim();
+    if (val) addColorTag(stateKey, val, boxId, onUpdateFn);
+  } else if (e.key === "Backspace" && !e.target.value && TAG_STATE[stateKey].length) {
+    TAG_STATE[stateKey].pop();
+    if (typeof onUpdateFn === "function") onUpdateFn();
+  }
+}
+
+function addColorTag(stateKey, rawName, boxId, onUpdateFn) {
+  const clean = String(rawName || "").trim();
+  if (!clean) return;
+  const formatted = clean.replace(/\b\w/g, (ch) => ch.toUpperCase());
+  const exists = TAG_STATE[stateKey].some((x) => x.toLowerCase() === formatted.toLowerCase());
+  if (!exists) TAG_STATE[stateKey].push(formatted);
+  hideAllTagSugs();
+  if (typeof onUpdateFn === "function") onUpdateFn();
+  const inp = document.getElementById(boxId + "_inp");
+  if (inp) { inp.value = ""; inp.focus(); }
+}
+
+function rmColorTag(stateKey, color, boxId, onUpdateFn) {
+  TAG_STATE[stateKey] = TAG_STATE[stateKey].filter((x) => x !== color);
+  if (stateKey === "addCols" && TAG_STATE.addPhotos[color]) delete TAG_STATE.addPhotos[color];
+  if (typeof onUpdateFn === "function") onUpdateFn();
+}
+
+function clearColorTags(stateKey, boxId, onUpdateFn) {
+  TAG_STATE[stateKey] = [];
+  if (stateKey === "addCols") TAG_STATE.addPhotos = {};
+  if (typeof onUpdateFn === "function") onUpdateFn();
+}
+
+/* --- Curved Size Tag Picker --- */
+function renderSizeTagPicker(stateKey, boxId, onUpdateFn) {
+  const list = TAG_STATE[stateKey] || [];
+  return (
+    `<div class="tag-field">` +
+      `<div class="tag-head">` +
+        `<span class="tag-head-lbl">Available Sizes</span>` +
+        `<div class="tag-head-acts">` +
+          PRESET_SIZES.map((sz) => {
+            const on = list.includes(sz);
+            return `<button type="button" class="tag-mini-btn ${on ? "on" : ""}" data-s="${E(sz)}" onclick="tgSizeTag('${stateKey}',this.dataset.s,${onUpdateFn})">${E(sz)}</button>`;
+          }).join("") +
+          `<button type="button" class="tag-mini-btn" onclick="clearSizeTags('${stateKey}',${onUpdateFn})">Clear</button>` +
+        `</div>` +
+      `</div>` +
+      `<div class="tag-box" onclick="this.querySelector('input').focus()">` +
+        list.map((s) =>
+          `<span class="tag-pill">${E(s)}<button type="button" data-s="${E(s)}" onclick="event.stopPropagation();tgSizeTag('${stateKey}',this.dataset.s,${onUpdateFn})">×</button></span>`
+        ).join("") +
+        `<input class="tag-input" id="${boxId}_inp" placeholder="Custom size (e.g. 28, 30) & Enter…" onkeydown="handleSizeTagKey(event,'${stateKey}',${onUpdateFn})">` +
+      `</div>` +
+    `</div>`
+  );
+}
+
+function tgSizeTag(stateKey, sz, onUpdateFn) {
+  const list = TAG_STATE[stateKey];
+  const idx = list.indexOf(sz);
+  if (idx >= 0) list.splice(idx, 1);
+  else list.push(sz);
+  if (typeof onUpdateFn === "function") onUpdateFn();
+}
+
+function clearSizeTags(stateKey, onUpdateFn) {
+  TAG_STATE[stateKey] = [];
+  if (typeof onUpdateFn === "function") onUpdateFn();
+}
+
+function handleSizeTagKey(e, stateKey, onUpdateFn) {
+  if (e.key === "Enter" || e.key === ",") {
+    e.preventDefault();
+    const val = e.target.value.replace(/,/g, "").trim();
+    if (val && !TAG_STATE[stateKey].includes(val)) {
+      TAG_STATE[stateKey].push(val);
+      if (typeof onUpdateFn === "function") onUpdateFn();
+    }
+    e.target.value = "";
+  }
+}
+
+/* ==================== ADD PRODUCT MODAL ==================== */
+
+function prdM() {
+  TAG_STATE.addCols = ["Black", "Ivory"];
+  TAG_STATE.addSizes = ["S", "M", "L"];
+  TAG_STATE.addPhotos = {};
+
+  mdl(
+    "Add Product",
+    `<div class="fr">${fld("Product Name", "a1")}${fld("Category", "a2", "text", "Tops")}${fld("Cost Price", "a3", "number")}${fld("Selling Price", "a4", "number")}${fld("Low-Stock Alert", "a5", "number", 10)}</div>` +
+      `<div id="addColWrap"></div>` +
+      `<div id="addPhotoWrap"></div>` +
+      `<div id="addSizeWrap"></div>` +
+      `<div id="addQtyWrap"></div>`,
+    "addP()"
+  );
+  refreshAddProdUI();
+}
+
+function refreshAddProdUI() {
+  const cw = $("#addColWrap");
+  const pw = $("#addPhotoWrap");
+  const sw = $("#addSizeWrap");
+  const qw = $("#addQtyWrap");
+  if (!cw) return;
+
+  // Preserve typed starting qty values
+  const prevQty = {};
+  TAG_STATE.addSizes.forEach((s) => {
+    const el = document.getElementById("z_" + encodeURIComponent(s));
+    if (el) prevQty[s] = el.value;
+  });
+
+  cw.innerHTML = renderColorTagPicker("addCols", "addCol", "refreshAddProdUI");
+  sw.innerHTML = renderSizeTagPicker("addSizes", "addSz", "refreshAddProdUI");
+
+  pw.innerHTML = TAG_STATE.addCols.length
+    ? `<small class="mu" style="font-weight:600">Photos by Colorway</small><div class="cphoto-list">` +
+        TAG_STATE.addCols.map((c, idx) => {
+          const arr = TAG_STATE.addPhotos[c] || [];
+          return (
+            `<div class="cphoto-row">` +
+              `<span class="tag-pill" style="margin:0"><i class="sw-dot" style="background:${colHex(c)}"></i>${E(c)}</span>` +
+              `<div class="cphoto-thumbs">` +
+                arr.map((it, pIdx) => `<div class="cphoto-th"><img src="${it.preview}"><button type="button" data-c="${E(c)}" onclick="rmQueuedAddPhoto(this.dataset.c,${pIdx})">×</button></div>`).join("") +
+              `</div>` +
+              `<input type="file" accept="image/*" multiple id="ap_${idx}" style="display:none" data-c="${E(c)}" onchange="queueAddPhotos(this.dataset.c,this)">` +
+              `<button type="button" class="btn sm s" onclick="$('#ap_${idx}').click()">+ Photo</button>` +
+            `</div>`
+          );
+        }).join("") +
+      `</div>`
+    : "";
+
+  qw.innerHTML = TAG_STATE.addSizes.length
+    ? `<small class="mu" style="font-weight:600">Starting Stock per Size</small>` +
+      `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;margin:6px 0 12px">` +
+      TAG_STATE.addSizes.map((s) => `<label class="mu">${E(s)}<input type="number" min="0" id="z_${encodeURIComponent(s)}" value="${prevQty[s] ?? 3}"></label>`).join("") +
+      `</div>`
+    : "";
+}
+
+function queueAddPhotos(color, input) {
+  const files = [...(input.files || [])];
+  input.value = "";
+  if (!files.length) return;
+  if (!TAG_STATE.addPhotos[color]) TAG_STATE.addPhotos[color] = [];
+  files.forEach((file) => {
+    TAG_STATE.addPhotos[color].push({ file, preview: URL.createObjectURL(file) });
+  });
+  refreshAddProdUI();
+}
+
+function rmQueuedAddPhoto(color, idx) {
+  if (!TAG_STATE.addPhotos[color]) return;
+  const [removed] = TAG_STATE.addPhotos[color].splice(idx, 1);
+  if (removed && removed.preview) URL.revokeObjectURL(removed.preview);
+  refreshAddProdUI();
+}
+
+async function addP() {
+  if (!v("a1").trim()) return showAlert("Please enter a product name.", { title: "Name Required", type: "wn" });
+  if (!TAG_STATE.addCols.length) return showAlert("Add at least one colorway.", { title: "Colorway Required", type: "wn" });
+  if (!TAG_STATE.addSizes.length) return showAlert("Add at least one size.", { title: "Size Required", type: "wn" });
+
+  const sizesQty = {};
+  TAG_STATE.addSizes.forEach((s) => {
+    const el = document.getElementById("z_" + encodeURIComponent(s));
+    sizesQty[s] = el ? Number(el.value) || 0 : 0;
+  });
 
   try {
-    await apiCall("/api/products", { method: "POST", body: fd });
+    const created = await apiCall("/api/products", {
+      method: "POST",
+      body: JSON.stringify({
+        name: v("a1").trim(),
+        cat: v("a2").trim() || "Tops",
+        cost: Number(v("a3")) || 0,
+        price: Number(v("a4")) || 0,
+        thr: Number(v("a5")) || 10,
+        colors: TAG_STATE.addCols,
+        sizesList: TAG_STATE.addSizes,
+        sizes: sizesQty,
+      }),
+    });
+
+    // Upload per-color photos individually (safe under Vercel 4.5MB limit)
+    for (const c of TAG_STATE.addCols) {
+      const photos = TAG_STATE.addPhotos[c] || [];
+      for (const item of photos) {
+        const fd = new FormData();
+        fd.append("color", c);
+        fd.append("image", item.file);
+        await apiFormCall(`/api/products/${created.id}/photos`, "POST", fd);
+        if (item.preview) URL.revokeObjectURL(item.preview);
+      }
+    }
+
     cm();
-    toast("Product added to catalog!", "ok");
+    toast("Product added", "ok");
     await refreshData();
   } catch (err) {
     showAlert(err.message, { title: "Could Not Add Product", type: "er" });
   }
 }
 
-function mxM(id) {
+/* ==================== PRODUCT STUDIO / MATRIX & PHOTO SLIDER MODAL ==================== */
+
+function mxM(id, keepColor = null) {
   const p = pr(id);
+  if (!p) return;
+
+  TAG_STATE.editCols = [...(p.cols || [])];
+  TAG_STATE.editSizes = [...pSizes(p)];
+
+  if (keepColor && TAG_STATE.editCols.includes(keepColor)) {
+    TAG_STATE.mxColor = keepColor;
+  } else if (!TAG_STATE.editCols.includes(TAG_STATE.mxColor)) {
+    TAG_STATE.mxColor = TAG_STATE.editCols[0] || "";
+  }
+  TAG_STATE.mxIdx = 0;
+
+  renderMxModal(p);
+}
+
+function renderMxModal(p) {
+  const adm = isAdmin();
+  const activeColor = TAG_STATE.mxColor || p.cols[0] || "";
+  const cImgs = pColorImgs(p, activeColor);
+  const allSlides = pSlides(p);
+
+  if (TAG_STATE.mxIdx >= cImgs.length) TAG_STATE.mxIdx = Math.max(0, cImgs.length - 1);
+  const activeUrl = cImgs[TAG_STATE.mxIdx] || (!Object.keys(p.imgs || {}).length ? p.img : "");
+
+  const galBg = activeUrl ? "" : `background:linear-gradient(135deg,${colHex(activeColor)},#200d13)`;
+  const galMedia = activeUrl
+    ? `<img src="${E(activeUrl)}" alt="${E(p.name)}">`
+    : `<div style="text-align:center;color:#fff;padding:16px"><div style="font:400 40px/1 'Pinyon Script',cursive">${E(p.name)}</div><small style="opacity:.8">${E(activeColor)} · No photo yet</small></div>`;
+
+  const showArrows = allSlides.length > 1 || cImgs.length > 1;
+  const activeSizes = pSizes(p);
+
   M(
-    `<div class="g mb" style="width:min(620px,100%)"><h2 style="margin-top:0">${E(p.name)} <small class="mu">${E(p.sku)}</small></h2>` +
-      (p.img ? `<img src="${E(p.img)}" style="width:100%;max-height:180px;object-fit:cover;border-radius:14px;margin-bottom:10px">` : "") +
-      `<div class="sc"><table><tr><th>Color${SZ.map((s) => `<th>${s}`).join("")}</tr>` +
-      p.cols
+    `<div class="g mb" style="width:min(680px,100%)">` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">` +
+        `<div><h2 style="margin:0">${E(p.name)}</h2><small class="mu">${E(p.sku)} · ${E(p.cat)}</small></div>` +
+        `<button type="button" class="btn sm s" onclick="cm()">Close ✕</button>` +
+      `</div>` +
+
+      // Interactive Photo Gallery & Slider
+      `<div class="mx-gal" style="${galBg}">` +
+        galMedia +
+        (showArrows
+          ? `<button type="button" class="pcard-nav prev" onclick="mxSlide(${p.id},-1)" aria-label="Previous">‹</button>` +
+            `<button type="button" class="pcard-nav next" onclick="mxSlide(${p.id},1)" aria-label="Next">›</button>`
+          : "") +
+        `<span class="pcard-col-tag">${E(activeColor)}${cImgs.length > 1 ? ` · ${TAG_STATE.mxIdx + 1}/${cImgs.length}` : ""}</span>` +
+      `</div>` +
+
+      `<div class="mx-gal-bar">` +
+        `<div class="swatches">` +
+          (p.cols || []).map((c) =>
+            `<i class="sw sw-btn ${c === activeColor ? "on" : ""}" style="width:20px;height:20px;background:${colHex(c)}" title="${E(c)}" data-c="${E(c)}" onclick="mxPickColor(${p.id},this.dataset.c)"></i>`
+          ).join("") +
+        `</div>` +
+        `<div style="display:flex;gap:6px;flex-wrap:wrap">` +
+          `<input type="file" id="mxPhotoInp" accept="image/*" multiple style="display:none" onchange="uploadMxPhotos(${p.id},this)">` +
+          `<button type="button" class="btn sm" onclick="$('#mxPhotoInp').click()">+ Photo (${E(activeColor)})</button>` +
+          (activeUrl && cImgs.includes(activeUrl)
+            ? `<button type="button" class="btn sm s er" data-u="${E(activeUrl)}" onclick="delMxPhoto(${p.id},this.dataset.u)">Remove Photo</button>`
+            : "") +
+        `</div>` +
+      `</div>` +
+
+      // Edit Product Fields
+      `<div class="fr">` +
+        fld("Name", "e1", "text", p.name) +
+        fld("Category", "e2", "text", p.cat) +
+        (adm ? fld("Cost", "e3", "number", p.cost) : "") +
+        fld("Price", "e4", "number", p.price) +
+        fld("Alert", "e5", "number", p.thr) +
+      `</div>` +
+      `<div id="editColWrap"></div>` +
+      `<div id="editSizeWrap"></div>` +
+
+      // Stock Matrix (Only Active Sizes!)
+      `<div class="sc" style="margin-bottom:10px"><table><tr><th>Color${activeSizes.map((s) => `<th>${E(s)}`).join("")}<th>Total</tr>${(p.cols || [])
         .map(
           (c) =>
-            `<tr><td>${E(c)}${SZ.map(
-              (s) =>
-                `<td><input style="width:56px;padding:4px" type="number" min="0" value="${p.v[c + "|" + s] || 0}" onchange="matrixEdit(${id},'${c.replace(/'/g, "\\'")}','${s}',this.value,${p.v[c + "|" + s] || 0})">`
-            ).join("")}</tr>`
+            `<tr><td><span style="display:inline-flex;align-items:center;gap:6px"><i class="sw" style="background:${colHex(c)}"></i><b>${E(c)}</b></span>` +
+            activeSizes.map((s) => {
+              const q = p.v[c + "|" + s] || 0;
+              return `<td><div style="display:flex;gap:4px;align-items:center"><button type="button" class="btn sm s" data-c="${E(c)}" data-s="${E(s)}" onclick="adj(${p.id},this.dataset.c,this.dataset.s,-1)">−</button><b style="min-width:18px;text-align:center">${q}</b><button type="button" class="btn sm s" data-c="${E(c)}" data-s="${E(s)}" onclick="adj(${p.id},this.dataset.c,this.dataset.s,1)">+</button></div>`;
+            }).join("") +
+            `<td><b>${activeSizes.reduce((a, s) => a + (p.v[c + "|" + s] || 0), 0)}</b></tr>`
         )
-        .join("") +
-      `</table></div>` +
-      `<div class="fr" style="margin-top:14px">` +
-      fld("Product Name", "ep_name", "text", p.name) +
-      fld("Category", "ep_cat", "text", p.cat) +
-      (isAdmin() ? fld("Cost Price (COGS)", "ep_cost", "number", p.cost) : "") +
-      fld("Selling Price", "ep_price", "number", p.price) +
-      fld("Low-Stock Alert At", "ep_thr", "number", p.thr) +
-      fld("Colorways (comma separated)", "ep_cols", "text", (p.cols || []).join(", ")) +
-      `</div>` +
-      `<label class="mu" style="display:grid;gap:4px;margin:8px 0;font-size:11px;font-weight:600">Change Product Photo<input type="file" accept="image/*" onchange="uploadProdPhoto(${id}, this.files[0])"></label>` +
-      `<p class="mu">Total ${tot(p)} units across all variants.</p>` +
+        .join("")}</table></div>` +
+
       `<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between">` +
-      `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" onclick="arP(${id})">${p.arch ? "Restore" : "Archive"}</button>${isAdmin() ? `<button class="btn s er" onclick="delP(${id})">Delete</button>` : ""}</div>` +
-      `<div style="display:flex;gap:8px"><button class="btn s" onclick="cm();draw()">Close</button><button class="btn" onclick="saveProdDetails(${id})">Save Details</button></div>` +
-      `</div></div>`
+        `<div style="display:flex;gap:8px;flex-wrap:wrap">` +
+          `<button type="button" class="btn" onclick="saveProdEdit(${p.id})">Save Details</button>` +
+          `<button type="button" class="btn s" onclick="archP(${p.id},${!p.arch})">${p.arch ? "Restore" : "Archive"}</button>` +
+          (adm ? `<button type="button" class="btn s er" onclick="delP(${p.id})">Delete</button>` : "") +
+        `</div>` +
+        `<button type="button" class="btn s" onclick="cm()">Done</button>` +
+      `</div>` +
+    `</div>`
   );
+
+  refreshEditTagsUI();
 }
+
+function refreshEditTagsUI() {
+  const cw = $("#editColWrap");
+  const sw = $("#editSizeWrap");
+  if (cw) cw.innerHTML = renderColorTagPicker("editCols", "edCol", "refreshEditTagsUI");
+  if (sw) sw.innerHTML = renderSizeTagPicker("editSizes", "edSz", "refreshEditTagsUI");
+}
+
+function mxPickColor(id, color) {
+  TAG_STATE.mxColor = color;
+  TAG_STATE.mxIdx = 0;
+  renderMxModal(pr(id));
+}
+
+function mxSlide(id, dir) {
+  const p = pr(id);
+  const slides = pSlides(p);
+  if (!slides.length) return;
+  const curImgs = pColorImgs(p, TAG_STATE.mxColor);
+  const curUrl = curImgs[TAG_STATE.mxIdx];
+  let gIdx = slides.findIndex((s) => s.color === TAG_STATE.mxColor && s.url === curUrl);
+  if (gIdx < 0) gIdx = 0;
+  const next = slides[(gIdx + dir + slides.length) % slides.length];
+  TAG_STATE.mxColor = next.color;
+  TAG_STATE.mxIdx = Math.max(0, pColorImgs(p, next.color).indexOf(next.url));
+  renderMxModal(p);
+}
+
+async function uploadMxPhotos(id, input) {
+  const files = [...(input.files || [])];
+  input.value = "";
+  if (!files.length) return;
+  const color = TAG_STATE.mxColor;
+  try {
+    toast("Uploading photo…", "ok");
+    for (const file of files) {
+      const fd = new FormData();
+      fd.append("color", color);
+      fd.append("image", file);
+      await apiFormCall(`/api/products/${id}/photos`, "POST", fd);
+    }
+    toast("Photo added", "ok");
+    await refreshData();
+    mxM(id, color);
+  } catch (err) {
+    showAlert(err.message, { title: "Upload Failed", type: "er" });
+  }
+}
+
+async function delMxPhoto(id, url) {
+  const ok = await showConfirm("Remove this photo?", { title: "Delete Photo?", confirmText: "Remove", danger: true });
+  if (!ok) return;
+  const color = TAG_STATE.mxColor;
+  try {
+    await apiCall(`/api/products/${id}/photos`, {
+      method: "DELETE",
+      body: JSON.stringify({ color, url }),
+    });
+    toast("Photo removed", "ok");
+    await refreshData();
+    mxM(id, color);
+  } catch (err) {
+    showAlert(err.message, { title: "Remove Failed", type: "er" });
+  }
+}
+
+async function saveProdEdit(id) {
+  if (!TAG_STATE.editCols.length) return showAlert("Keep at least one colorway.", { title: "Colorway Required", type: "wn" });
+  if (!TAG_STATE.editSizes.length) return showAlert("Keep at least one size.", { title: "Size Required", type: "wn" });
+
+  const body = {
+    name: v("e1").trim(),
+    cat: v("e2").trim(),
+    price: Number(v("e4")) || 0,
+    thr: Number(v("e5")) || 0,
+    colors: TAG_STATE.editCols,
+    sizesList: TAG_STATE.editSizes,
+  };
+  if (isAdmin() && $("#e3")) body.cost = Number(v("e3")) || 0;
+
+  try {
+    await apiCall(`/api/products/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+    toast("Product updated", "ok");
+    await refreshData();
+    mxM(id, TAG_STATE.mxColor);
+  } catch (err) {
+    showAlert(err.message, { title: "Save Failed", type: "er" });
+  }
+}
+
+async function adj(id, c, s, d) {
+  try {
+    await apiCall(`/api/products/${id}/stock`, {
+      method: "POST",
+      body: JSON.stringify({ color: c, size: s, delta: d, note: "Matrix adjust" }),
+    });
+    await refreshData();
+    mxM(id, TAG_STATE.mxColor);
+  } catch (err) {
+    toast(err.message, "er");
+  }
+}
+
+
 
 async function saveProdDetails(id) {
   const payload = {
@@ -237,7 +652,6 @@ function stkM() {
   rf();
 }
 
-function rf() { $("#r2").innerHTML = opts(pr(v("r1")).cols); }
 
 async function doRs() {
   try {
@@ -321,7 +735,36 @@ function ordM() {
   of();
 }
 
-function of() { $("#o7").innerHTML = opts(pr(v("o6")).cols); }
+function rf() {
+  const p = pr(+v("r1"));
+  if (!p) return;
+  $("#r2").innerHTML = opts(p.cols);
+  $("#r3").innerHTML = opts(pSizes(p));
+  syncSelects();
+}
+
+function of() {
+  const p = pr(+v("o6"));
+  if (!p) return;
+  $("#o7").innerHTML = opts(p.cols);
+  $("#o8").innerHTML = opts(pSizes(p));
+  syncSelects();
+}
+
+function exchRefresh(code) {
+  const o = S.O.find((x) => x.id === code);
+  if (!o) return;
+  const item = o.items[+v("ex_item")];
+  const prod = pr(item.p);
+  const cols = prod.cols && prod.cols.length ? prod.cols : [item.c];
+  const sizes = pSizes(prod);
+  $("#ex_col").innerHTML = opts(cols);
+  $("#ex_sz").innerHTML = opts(sizes.includes(item.s) ? sizes : [item.s, ...sizes]);
+  $("#ex_col").value = item.c;
+  $("#ex_sz").value = item.s;
+  syncSelects();
+  exchShowStock(code);
+}
 
 function renderOrderItems() {
   const el = $("#oi");
@@ -965,7 +1408,61 @@ function bM() {
   bf();
 }
 
-function bf() { $("#b7").innerHTML = opts(pr(v("b6")).cols); }
+function batM() {
+  if (!S.sup.length) return showAlert("Add a supplier first.", { title: "No Suppliers", type: "wn" });
+  if (!S.P.length) return showAlert("Add a product first.", { title: "No Products", type: "wn" });
+  mdl(
+    "New Purchase Batch",
+    `<div class="fr">${pop("Supplier", "b1", S.sup.map((s) => `<option value="${s.id}">${E(s.name)}</option>`).join(""))}${pop("Product", "b2", popt(), 'onchange="bf()"')}${pop("Color", "b3", "")}${fld("Total Cost", "b4", "number")}${fld("Advance Paid", "b5", "number", 0)}${fld("ETA", "b6", "date", dd(5))}</div>` +
+      `<div id="batSizesWrap"></div>`,
+    "addB()"
+  );
+  bf();
+}
+
+function bf() {
+  const p = pr(+v("b2"));
+  if (!p) return;
+  $("#b3").innerHTML = opts(p.cols);
+  const sw = $("#batSizesWrap");
+  if (sw) {
+    sw.innerHTML =
+      `<small class="mu" style="font-weight:600">Quantity by Size</small>` +
+      `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;margin:6px 0 12px">` +
+      pSizes(p).map((s) => `<label class="mu">${E(s)}<input type="number" min="0" id="bs_${encodeURIComponent(s)}" value="0"></label>`).join("") +
+      `</div>`;
+  }
+  syncSelects();
+}
+
+async function addB() {
+  const p = pr(+v("b2"));
+  const sizes = {};
+  pSizes(p).forEach((s) => {
+    const el = document.getElementById("bs_" + encodeURIComponent(s));
+    const n = el ? Number(el.value) || 0 : 0;
+    if (n > 0) sizes[s] = n;
+  });
+  try {
+    await apiCall("/api/batches", {
+      method: "POST",
+      body: JSON.stringify({
+        supplier_id: +v("b1"),
+        product_id: +v("b2"),
+        color: v("b3"),
+        sizes,
+        cost: Number(v("b4")) || 0,
+        adv: Number(v("b5")) || 0,
+        eta: v("b6"),
+      }),
+    });
+    cm();
+    toast("Batch created", "ok");
+    await refreshData();
+  } catch (err) {
+    showAlert(err.message, { title: "Batch Error", type: "er" });
+  }
+}
 
 async function addB() {
   const sizes = {};

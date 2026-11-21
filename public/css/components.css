@@ -574,3 +574,411 @@ input, select, textarea {
     font-size: 11.5px;
   }
 }
+
+/* ==================== CUSTOM FLOATING DROPDOWN (GLOBAL) ==================== */
+select.mv-sel-native {
+  display: none !important;
+}
+
+.mv-sel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 13px;
+  border-radius: 13px;
+  border: 1px solid var(--gb);
+  background: var(--in);
+  color: var(--tx);
+  font: 500 13.5px/1.25 "Plus Jakarta Sans", system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+.mv-sel-btn:hover {
+  border-color: color-mix(in srgb, var(--ac) 45%, var(--gb));
+}
+.mv-sel-btn.open {
+  border-color: var(--ac);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ac) 18%, transparent);
+}
+.mv-sel-lbl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.mv-sel-chev {
+  flex-shrink: 0;
+  opacity: 0.7;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.mv-sel-btn.open .mv-sel-chev {
+  transform: rotate(180deg);
+  opacity: 1;
+}
+
+/* Compact size inside filter bar & table rows */
+.inv-bar .mv-sel-btn,
+table .mv-sel-btn,
+.oc .mv-sel-btn {
+  min-height: 33px;
+  padding: 6px 11px;
+  font-size: 12.5px;
+  border-radius: 11px;
+}
+.inv-bar .mv-sel-btn {
+  width: auto;
+  min-width: 155px;
+}
+
+/* Floating Rounded Card Menu (Matches clean modern card style) */
+#mvDropPortal {
+  position: fixed;
+  z-index: 9999;
+  display: none;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg) 96%, #fff 4%);
+  border: 1px solid var(--gb);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.36), 0 4px 14px rgba(0, 0, 0, 0.14);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  max-height: 260px;
+  overflow-y: auto;
+  animation: mvDropIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+:root[data-wp="warm"] #mvDropPortal {
+  background: #ffffff;
+  box-shadow: 0 16px 40px rgba(106, 4, 15, 0.14), 0 2px 10px rgba(0, 0, 0, 0.06);
+}
+#mvDropPortal.on { display: flex; }
+
+@keyframes mvDropIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.mv-drop-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--tx);
+  font: 500 13.5px/1.25 "Plus Jakarta Sans", system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s;
+}
+.mv-drop-item:hover {
+  background: var(--in);
+}
+.mv-drop-item.on {
+  background: color-mix(in srgb, var(--ac) 16%, transparent);
+  color: var(--ac);
+  font-weight: 700;
+}
+.mv-drop-chk {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  opacity: 0;
+}
+.mv-drop-item.on .mv-drop-chk {
+  opacity: 1;
+}
+
+/* ==================== CURVED COLOR & SIZE TAG PICKER ==================== */
+.tag-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.tag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tag-head-lbl {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--mu);
+}
+.tag-head-acts {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.tag-mini-btn {
+  padding: 3px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--gb);
+  background: var(--in);
+  color: var(--tx);
+  font: 600 11px/1.2 inherit;
+  cursor: pointer;
+  transition: 0.16s;
+}
+.tag-mini-btn:hover {
+  border-color: var(--ac);
+  color: var(--ac);
+}
+.tag-mini-btn.on {
+  background: var(--btn);
+  border-color: transparent;
+  color: #fff;
+}
+
+.tag-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  min-height: 44px;
+  border-radius: 16px;
+  border: 1px solid var(--gb);
+  background: var(--in);
+  cursor: text;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.tag-box:focus-within {
+  border-color: var(--ac);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ac) 16%, transparent);
+}
+
+.tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ac) 15%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--ac) 34%, var(--gb));
+  color: var(--tx);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+.tag-pill .sw-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(128, 128, 128, 0.45);
+  flex-shrink: 0;
+}
+.tag-pill button {
+  border: 0;
+  background: transparent;
+  color: var(--mu);
+  padding: 0 2px;
+  margin-left: 1px;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.tag-pill button:hover {
+  color: var(--er);
+}
+
+.tag-input {
+  flex: 1;
+  min-width: 110px;
+  border: 0 !important;
+  background: transparent !important;
+  padding: 4px 2px !important;
+  outline: none !important;
+  box-shadow: none !important;
+  color: var(--tx);
+  font-size: 13px;
+}
+
+.tag-sug {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 90;
+  display: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg) 96%, #fff 4%);
+  border: 1px solid var(--gb);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+  max-height: 170px;
+  overflow-y: auto;
+}
+:root[data-wp="warm"] .tag-sug { background: #fff; }
+.tag-sug.on { display: flex; }
+
+.tag-sug-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--gb);
+  background: var(--in);
+  color: var(--tx);
+  font: 600 12px/1 inherit;
+  cursor: pointer;
+  transition: 0.14s;
+}
+.tag-sug-item:hover {
+  border-color: var(--ac);
+  background: color-mix(in srgb, var(--ac) 16%, transparent);
+}
+.tag-sug-item i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(128, 128, 128, 0.45);
+}
+
+/* ==================== INTERACTIVE PHOTO SLIDER & SWATCHES ==================== */
+.pcard-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(18, 10, 13, 0.56);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 3;
+  transition: 0.16s;
+}
+.pcard-nav:hover {
+  background: var(--btn);
+  transform: translateY(-50%) scale(1.06);
+}
+.pcard-nav.prev { left: 8px; }
+.pcard-nav.next { right: 8px; }
+
+.pcard-col-tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: rgba(18, 10, 13, 0.62);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  z-index: 2;
+}
+
+.sw.sw-btn {
+  cursor: pointer;
+  transition: transform 0.16s, box-shadow 0.16s;
+}
+.sw.sw-btn:hover {
+  transform: scale(1.18);
+}
+.sw.sw-btn.on {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ac);
+}
+
+/* Modal Gallery Viewer */
+.mx-gal {
+  position: relative;
+  height: 230px;
+  border-radius: 16px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  margin-bottom: 10px;
+  border: 1px solid var(--gb);
+}
+.mx-gal img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mx-gal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+/* Per-Color Photo Upload Rows */
+.cphoto-list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.cphoto-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--in);
+  border: 1px solid var(--gb);
+  flex-wrap: wrap;
+}
+.cphoto-thumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  flex-wrap: wrap;
+}
+.cphoto-th {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--gb);
+}
+.cphoto-th img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cphoto-th button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}

@@ -11,20 +11,66 @@ const EC = [
   "Fabric/Production",
   "Misc",
 ];
-const CL = {
-  Ivory: "#d9cdb4",
-  Wine: "#6A040F",
-  Sand: "#c9b08a",
-  Rose: "#d98a96",
-  Black: "#2a2124",
-  Maroon: "#7b1621",
-  Olive: "#6b6b3a",
-  Cream: "#e8dcc0",
-  Champagne: "#d6b98a",
-  White: "#f4f1ea",
-  Gold: "#c9a24b",
-  Red: "#9b111e",
-};
+const COLOR_LIST = [
+  ["Black", "#171717"], ["Ivory", "#f5efe0"], ["White", "#ffffff"], ["Off White", "#f7f4eb"],
+  ["Cream", "#f3e6d3"], ["Beige", "#d8c3a5"], ["Nude", "#d9b39c"], ["Champagne", "#e8d5b7"],
+  ["Burgundy", "#6A040F"], ["Wine", "#5c0a1b"], ["Maroon", "#7a1420"], ["Crimson", "#a4161a"],
+  ["Red", "#c62828"], ["Coral", "#e56b6f"], ["Blush", "#eab8c4"], ["Pink", "#e88da6"],
+  ["Rose", "#d46a82"], ["Dusty Pink", "#c98b96"], ["Peach", "#f3b094"], ["Rust", "#b24c2a"],
+  ["Terracotta", "#c46244"], ["Orange", "#e07a32"], ["Mustard", "#c8962e"], ["Yellow", "#e5c14b"],
+  ["Gold", "#c9a455"], ["Olive", "#636b3c"], ["Sage", "#8fa18a"], ["Mint", "#9fd4be"],
+  ["Emerald", "#1f7a4d"], ["Green", "#2e6f40"], ["Forest Green", "#1d4732"], ["Teal", "#1d6f72"],
+  ["Sky Blue", "#8ec5e8"], ["Baby Blue", "#b6d8f2"], ["Blue", "#2b5aa6"], ["Royal Blue", "#23479c"],
+  ["Navy", "#1b2a4a"], ["Denim", "#3b5984"], ["Lavender", "#b59cd6"], ["Lilac", "#c8a9de"],
+  ["Purple", "#6b3fa0"], ["Plum", "#5b2448"], ["Brown", "#6b442a"], ["Chocolate", "#4e2e1e"],
+  ["Mocha", "#83624d"], ["Camel", "#b88a58"], ["Tan", "#c49a6c"], ["Khaki", "#b8aa82"],
+  ["Grey", "#888888"], ["Gray", "#888888"], ["Light Grey", "#c7c7c7"], ["Charcoal", "#3a3a3d"],
+  ["Silver", "#bfc4cc"],
+];
+
+const CL = Object.fromEntries(COLOR_LIST);
+const CL_LOWER = Object.fromEntries(COLOR_LIST.map(([k, v]) => [k.toLowerCase(), v]));
+
+function colHex(name) {
+  const raw = String(name || "").trim();
+  if (!raw) return "#888888";
+  const key = raw.toLowerCase();
+  if (CL_LOWER[key]) return CL_LOWER[key];
+  if (typeof CSS !== "undefined" && CSS.supports && CSS.supports("color", raw)) return raw;
+  return "#888888";
+}
+
+function pSizes(p) {
+  return p && Array.isArray(p.sizes) && p.sizes.length ? p.sizes : SZ;
+}
+
+function pColorImgs(p, color) {
+  if (!p) return [];
+  const map = p.imgs && typeof p.imgs === "object" ? p.imgs : {};
+  const list = Array.isArray(map[color]) ? map[color].filter(Boolean) : [];
+  return list;
+}
+
+// Returns [{ color, url }] for every uploaded photo across the product's colorways
+function pSlides(p) {
+  if (!p) return [];
+  const out = [];
+  const seen = new Set();
+  const cols = p.cols || [];
+  cols.forEach((c) => {
+    pColorImgs(p, c).forEach((url) => {
+      if (!seen.has(url)) {
+        seen.add(url);
+        out.push({ color: c, url });
+      }
+    });
+  });
+  if (p.img && !seen.has(p.img)) {
+    out.unshift({ color: cols[0] || "", url: p.img });
+  }
+  return out;
+}
+
 const EVC = {
   Drop: "#6A040F",
   Restock: "#1f7a4d",
@@ -604,3 +650,153 @@ function bankHtml() {
   }
   return s.bank ? `<div style="margin-top:6px;font-size:12px">Bank: ${E(s.bank)}</div>` : "";
 }
+/* ==================== GLOBAL FLOATING CUSTOM DROPDOWNS ==================== */
+let MV_ACTIVE_SEL = null;
+
+function ensureDropPortal() {
+  let portal = document.getElementById("mvDropPortal");
+  if (!portal) {
+    portal = document.createElement("div");
+    portal.id = "mvDropPortal";
+    portal.setAttribute("role", "listbox");
+    document.body.appendChild(portal);
+  }
+  return portal;
+}
+
+function closeSelectMenu() {
+  const portal = document.getElementById("mvDropPortal");
+  if (portal) portal.classList.remove("on");
+  if (MV_ACTIVE_SEL && MV_ACTIVE_SEL._mvBtn) {
+    MV_ACTIVE_SEL._mvBtn.classList.remove("open");
+    MV_ACTIVE_SEL._mvBtn.setAttribute("aria-expanded", "false");
+  }
+  MV_ACTIVE_SEL = null;
+}
+
+function updateSelectBtn(sel) {
+  if (!sel || !sel._mvBtn) return;
+  const opt = sel.options[sel.selectedIndex] || sel.options[0];
+  const lbl = sel._mvBtn.querySelector(".mv-sel-lbl");
+  if (lbl) lbl.textContent = opt ? opt.textContent : "Select…";
+  sel._mvBtn.disabled = sel.disabled;
+}
+
+function openSelectMenu(sel, btn) {
+  if (MV_ACTIVE_SEL === sel) {
+    closeSelectMenu();
+    return;
+  }
+  closeSelectMenu();
+
+  const portal = ensureDropPortal();
+  portal.innerHTML = "";
+  const opts = [...sel.options];
+
+  opts.forEach((o) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "mv-drop-item" + (o.value === sel.value ? " on" : "");
+    item.innerHTML =
+      `<span>${E(o.textContent)}</span>` +
+      `<svg class="mv-drop-chk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+    item.onclick = (ev) => {
+      ev.stopPropagation();
+      const changed = sel.value !== o.value;
+      sel.value = o.value;
+      updateSelectBtn(sel);
+      closeSelectMenu();
+      if (changed) sel.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    portal.appendChild(item);
+  });
+
+  btn.classList.add("open");
+  btn.setAttribute("aria-expanded", "true");
+  MV_ACTIVE_SEL = sel;
+
+  // Position cleanly with floating gap & viewport clamping
+  portal.style.visibility = "hidden";
+  portal.classList.add("on");
+
+  const r = btn.getBoundingClientRect();
+  const minW = Math.max(r.width, 168);
+  portal.style.minWidth = minW + "px";
+  portal.style.maxWidth = Math.min(window.innerWidth - 20, 320) + "px";
+
+  const pr = portal.getBoundingClientRect();
+  let top = r.bottom + 7;
+  if (top + pr.height > window.innerHeight - 10 && r.top > pr.height + 16) {
+    top = r.top - pr.height - 7;
+  }
+  let left = r.left;
+  if (left + pr.width > window.innerWidth - 10) {
+    left = window.innerWidth - pr.width - 10;
+  }
+  left = Math.max(10, left);
+
+  portal.style.top = top + "px";
+  portal.style.left = left + "px";
+  portal.style.visibility = "visible";
+}
+
+function enhanceSelect(sel) {
+  if (!sel || sel.dataset.mvSel === "1" || sel.multiple || sel.size > 1) return;
+  sel.dataset.mvSel = "1";
+  sel.classList.add("mv-sel-native");
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "mv-sel-btn";
+  btn.setAttribute("aria-haspopup", "listbox");
+  btn.setAttribute("aria-expanded", "false");
+  btn.innerHTML =
+    `<span class="mv-sel-lbl"></span>` +
+    `<svg class="mv-sel-chev" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
+
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openSelectMenu(sel, btn);
+  });
+
+  sel._mvBtn = btn;
+  sel.insertAdjacentElement("afterend", btn);
+  sel.addEventListener("change", () => updateSelectBtn(sel));
+  updateSelectBtn(sel);
+}
+
+function syncSelects() {
+  document.querySelectorAll("select:not([data-mv-sel])").forEach(enhanceSelect);
+  document.querySelectorAll("select[data-mv-sel='1']").forEach(updateSelectBtn);
+}
+
+document.addEventListener("click", (e) => {
+  if (!MV_ACTIVE_SEL) return;
+  const portal = document.getElementById("mvDropPortal");
+  if (portal && portal.contains(e.target)) return;
+  if (MV_ACTIVE_SEL._mvBtn && MV_ACTIVE_SEL._mvBtn.contains(e.target)) return;
+  closeSelectMenu();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSelectMenu(); });
+window.addEventListener("resize", closeSelectMenu);
+window.addEventListener("scroll", (e) => {
+  const portal = document.getElementById("mvDropPortal");
+  if (portal && portal.contains(e.target)) return;
+  closeSelectMenu();
+}, true);
+
+let _selRaf = null;
+const _selObs = new MutationObserver((muts) => {
+  const portal = document.getElementById("mvDropPortal");
+  if (muts.every((m) => portal && portal.contains(m.target))) return;
+  if (_selRaf) return;
+  _selRaf = requestAnimationFrame(() => {
+    _selRaf = null;
+    syncSelects();
+  });
+});
+document.addEventListener("DOMContentLoaded", () => {
+  syncSelects();
+  _selObs.observe(document.body, { childList: true, subtree: true });
+});
