@@ -1221,4 +1221,16 @@ router.get("/public/track", async (req, res) => {
   }
 });
 
+/* ==================== SUPABASE KEEP-ALIVE CRON ==================== */
+
+router.get("/health", async (req, res) => {
+  try {
+    await pool.query("SELECT id FROM shop_settings LIMIT 1");
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ ok: true, db: "active", ts: new Date().toISOString() });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 module.exports = router;
