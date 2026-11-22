@@ -285,6 +285,9 @@ tr:last-child td { border: 0; }
 
 .ring { width: 130px; height: 130px; border-radius: 50%; display: grid; place-items: center; margin: auto; }
 .ring b { width: 98px; height: 98px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; font-size: 24px; }
+.svg-ring { position: relative; width: 132px; height: 132px; display: grid; place-items: center; margin: auto; }
+.svg-ring svg { width: 100%; height: 100%; display: block; }
+.svg-ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 24px; font-weight: 700; }
 .tip { position: absolute; pointer-events: none; padding: 6px 10px; border-radius: 10px; font-size: 12px; display: none; white-space: nowrap; z-index: 3; }
 
 .rw { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--gb); }
@@ -339,7 +342,9 @@ tr:last-child td { border: 0; }
   .rw { align-items: flex-start; }
 
   .sc table, .sc tbody { display: block; width: 100%; }
-  .sc tr:first-child { display: none; }
+  .sc thead { display: none; }
+  .sc table:not(:has(thead)) tr:first-child { display: none; }
+  .sc tbody tr:first-child { display: grid; }
   .sc tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 12px 2px; border-bottom: 1px solid var(--gb); }
   .sc td { display: block; border: 0; padding: 0; font-size: 13px; min-width: 0; word-break: break-word; }
   .sc td:before { content: attr(data-l); display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mu); }

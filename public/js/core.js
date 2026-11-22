@@ -134,7 +134,7 @@ const THEME_ICONS = {
 };
 
 const $ = (s) => document.querySelector(s);
-const E = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const E = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ico = (k) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const dd = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
@@ -294,7 +294,9 @@ function renderSkeleton() {
 
 async function apiCall(url, options = {}) {
   const isForm = options.body instanceof FormData;
-  const headers = isForm ? {} : { "content-type": "application/json" };
+  const headers = isForm
+    ? { "x-requested-with": "XMLHttpRequest" }
+    : { "content-type": "application/json", "x-requested-with": "XMLHttpRequest" };
   const res = await fetch(url, { ...options, headers: { ...headers, ...(options.headers || {}) } });
   if (res.status === 401) {
     sessionStorage.removeItem("mv_cache");
@@ -340,7 +342,7 @@ const tot = (p) => Object.values(p.v || {}).reduce((a, b) => a + b, 0);
 const pst = (p) => { const t = tot(p); return t <= 0 ? ["Out of Stock", "er"] : t <= p.thr ? ["Low Stock", "wn"] : ["In Stock", "ok"]; };
 const ot = (o) => o.items.reduce((a, i) => a + (i.pr ?? pr(i.p).price) * i.q, 0) + (o.ship || 0) - (o.disc || 0);
 const oc = (o) => o.items.reduce((a, i) => a + (i.co ?? pr(i.p).cost) * i.q, 0);
-const pay = (o) => o.pay !== "COD" ? "Paid" : o.set ? "Settled" : o.st >= 3 && o.st < 5 ? "With courier" : o.st === 4 ? "COD due" : "Pending";
+const pay = (o) => o.pay !== "COD" ? "Paid" : o.set ? "Settled" : o.st === 4 ? "COD due" : o.st === 3 ? "With courier" : "Pending";
 const cod = (o) => o.pay === "COD" && o.st >= 3 && o.st <= 4 && !o.set;
 const low = () => S.P.filter((p) => !p.arch && pst(p)[1] !== "ok");
 const sh = () => S.shop || { name: "Mivora", phone: "", addr: "", bank: "", note: "" };
@@ -573,7 +575,7 @@ function cycleTheme() {
 }
 
 async function logout() {
-  await fetch("/api/auth/logout", { method: "POST" });
+  await fetch("/api/auth/logout", { method: "POST", headers: { "x-requested-with": "XMLHttpRequest" } });
   sessionStorage.removeItem("mv_loaded");
   sessionStorage.removeItem("mv_cache");
   window.location.href = "/login";
@@ -659,7 +661,12 @@ function initPage(renderFn, afterRenderFn) {
 
   if ($("#q")) {
     const activePage = document.body.dataset.page;
-    $("#q").oninput = () => { if (["inv", "ord", "cus"].includes(activePage)) draw(); };
+    let searchTimer = null;
+    $("#q").oninput = () => {
+      if (!["inv", "ord", "cus"].includes(activePage)) return;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => draw(), 140);
+    };
     $("#q").onkeydown = (e) => {
       if (e.key === "Enter" && !["inv", "ord", "cus"].includes(activePage)) {
         window.location.href = "/inventory?q=" + encodeURIComponent($("#q").value);
@@ -687,14 +694,14 @@ function initPage(renderFn, afterRenderFn) {
   if (ld && !sessionStorage.getItem("mv_loaded")) {
     splashActive = true;
     sessionStorage.setItem("mv_loaded", "1");
-    setTimeout(() => {
+    const minSplash = new Promise((r) => setTimeout(r, 450));
+    Promise.all([refreshData(false), minSplash]).finally(() => {
       splashActive = false;
       AN = 1;
       if (hasCache) draw();
       ld.classList.add("out");
-      setTimeout(() => ld.remove(), 750);
-    }, 1850);
-    refreshData(false);
+      setTimeout(() => ld.remove(), 550);
+    });
   } else {
     if (ld) ld.remove();
     if (hasCache) {
@@ -885,10 +892,27 @@ window.addEventListener("scroll", (e) => {
 }, true);
 
 let _selRaf = null;
+function mutAffectsSelect(m) {
+  if (m.target && m.target.tagName === "SELECT") return true;
+  for (const node of m.addedNodes) {
+    if (node.nodeType !== 1) continue;
+    if (node.tagName === "SELECT" || node.tagName === "OPTION" || (node.querySelector && node.querySelector("select"))) {
+      return true;
+    }
+  }
+  return false;
+}
 const _selObs = new MutationObserver((muts) => {
   const portal = document.getElementById("mvDropPortal");
-  if (muts.every((m) => portal && portal.contains(m.target))) return;
-  if (_selRaf) return;
+  let relevant = false;
+  for (const m of muts) {
+    if (portal && portal.contains(m.target)) continue;
+    if (mutAffectsSelect(m)) {
+      relevant = true;
+      break;
+    }
+  }
+  if (!relevant || _selRaf) return;
   _selRaf = requestAnimationFrame(() => {
     _selRaf = null;
     syncSelects();

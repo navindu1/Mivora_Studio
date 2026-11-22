@@ -1625,7 +1625,7 @@ function invM(id) {
   ? `<div class="ord-stepper">` +
       ST.slice(0, 5).map((label, idx) => {
         const cls = idx < o.st ? "done" : idx === o.st ? "now" : "";
-        return `<button type="button" class="ord-st-btn ${cls}" onclick="mv('${E(o.id)}',${idx}).then(()=>invM('${E(o.id)}'))">${idx < o.st ? "✓ " : ""}${label}</button>`;
+        return `<button type="button" class="ord-st-btn ${cls}" onclick="mv('${E(o.id)}',${idx}).then(()=>{if($('#m')?.classList.contains('on'))invM('${E(o.id)}')})">${idx < o.st ? "✓ " : ""}${label}</button>`;
       }).join("") +
     `</div>`
   : "";
@@ -1644,7 +1644,7 @@ function invM(id) {
     stepperHtml +
     `<div class="ord-split">` +
         `<div class="ord-side">` +
-          `<label>Order Status<select onchange="mv('${o.id}',+this.value).then(()=>invM('${o.id}'))">${ST.map((s, i) => `<option value="${i}" ${i === o.st ? "selected" : ""}>${s}</option>`).join("")}</select></label>` +
+          `<label>Order Status<select onchange="mv('${E(o.id)}',+this.value).then(()=>{if($('#m')?.classList.contains('on'))invM('${E(o.id)}')})">${ST.map((s, i) => `<option value="${i}" ${i === o.st ? "selected" : ""}>${s}</option>`).join("")}</select></label>` +
           `<label>Courier Service<select onchange="patchOrder('${o.id}',{courier:this.value},true)">${["Pronto", "Domex", "Koombiyo", "PromptX", "Other"].map((c) => `<option ${c === o.courier ? "selected" : ""}>${c}</option>`).join("")}</select></label>` +
           `<label>Tracking Number<input value="${E(o.trk)}" placeholder="e.g. TRK480210" onchange="patchOrder('${o.id}',{trk:this.value},true)"></label>` +
           `<label>WhatsApp Number<input value="${E(o.wa || o.phone)}" placeholder="077 123 4567" onchange="patchOrder('${o.id}',{wa:this.value},true)"></label>` +
@@ -1811,6 +1811,43 @@ function bf() {
       `</div>`;
   }
   syncSelects();
+}
+
+async function addB() {
+  const supplier_id = +v("b1");
+  const product_id = +v("b2");
+  const color = v("b3").trim();
+  const cost = +v("b4") || 0;
+  const adv = +v("b5") || 0;
+  const eta = v("b6") || dd(5);
+  const p = pr(product_id);
+  if (!supplier_id || !product_id || !p) {
+    return showAlert("Please choose a valid supplier and product.", { title: "Missing Details", type: "wn" });
+  }
+  const sizes = {};
+  let totalQty = 0;
+  pSizes(p).forEach((s) => {
+    const el = document.getElementById(`bs_${encodeURIComponent(s)}`);
+    const q = Math.max(0, Math.floor(Number(el ? el.value : 0) || 0));
+    if (q > 0) {
+      sizes[s] = q;
+      totalQty += q;
+    }
+  });
+  if (!totalQty) {
+    return showAlert("Enter a quantity of at least 1 for one or more sizes.", { title: "No Quantities Entered", type: "wn" });
+  }
+  try {
+    await apiCall("/api/batches", {
+      method: "POST",
+      body: JSON.stringify({ supplier_id, product_id, color: color || (p.cols && p.cols[0]) || "Black", sizes, cost, adv, eta }),
+    });
+    cm();
+    toast("Purchase batch created", "ok");
+    await refreshData();
+  } catch (err) {
+    showAlert(err.message, { title: "Batch Creation Failed", type: "er" });
+  }
 }
 
 

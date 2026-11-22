@@ -26,7 +26,7 @@ app.use(async (req, res, next) => {
     next();
   } catch (err) {
     console.error("Database init error:", err.message);
-    res.status(500).send("Database connection failed. Check DATABASE_URL in Vercel settings.");
+    res.status(500).send("Database initialization failed. Check DATABASE_URL or server logs.");
   }
 });
 

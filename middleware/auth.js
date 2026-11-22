@@ -1,7 +1,31 @@
 const crypto = require("crypto");
 const { pool } = require("../config/db");
 
-const SECRET = () => process.env.JWT_SECRET || "mivora-fallback-secret";
+const RUNTIME_FALLBACK_SECRET = crypto.randomBytes(32).toString("hex");
+const SECRET = () => (process.env.JWT_SECRET && process.env.JWT_SECRET.trim()) || RUNTIME_FALLBACK_SECRET;
+
+function isHttpsReq(req) {
+  return Boolean(req.secure || req.headers["x-forwarded-proto"] === "https");
+}
+
+function cookieOptions(req) {
+  const secure = isHttpsReq(req);
+  const opts = {
+    httpOnly: true,
+    sameSite: secure ? "none" : "lax",
+    secure,
+    path: "/",
+    maxAge: 1000 * 60 * 60 * 24 * 30,
+  };
+  if (secure) opts.partitioned = true;
+  return opts;
+}
+
+function clearSessionCookie(req, res) {
+  const opts = cookieOptions(req);
+  delete opts.maxAge;
+  res.clearCookie("mv_session", opts);
+}
 
 function signToken(user) {
   const payload = {
@@ -17,10 +41,14 @@ function signToken(user) {
 }
 
 function verifyToken(token) {
-  if (!token || !token.includes(".")) return null;
+  if (!token || typeof token !== "string" || !token.includes(".")) return null;
   const [encoded, sig] = token.split(".");
+  if (!encoded || !sig) return null;
   const expected = crypto.createHmac("sha256", SECRET()).update(encoded).digest("base64url");
-  if (sig !== expected) return null;
+
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
 
   try {
     const data = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
@@ -46,11 +74,25 @@ async function getLiveUser(req) {
   return rows[0] || null;
 }
 
+function verifySameOriginOrHeader(req) {
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return true;
+  if (req.headers["x-requested-with"]) return true;
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try {
+    const originHost = new URL(origin).host;
+    const expectedHost = (req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
+    return Boolean(expectedHost && originHost === expectedHost);
+  } catch {
+    return false;
+  }
+}
+
 async function requirePageAuth(req, res, next) {
   try {
     const user = await getLiveUser(req);
     if (!user) {
-      res.clearCookie("mv_session");
+      clearSessionCookie(req, res);
       return res.redirect("/login");
     }
     req.user = user;
@@ -62,9 +104,12 @@ async function requirePageAuth(req, res, next) {
 
 async function requireApiAuth(req, res, next) {
   try {
+    if (!verifySameOriginOrHeader(req)) {
+      return res.status(403).json({ error: "Cross-origin request blocked" });
+    }
     const user = await getLiveUser(req);
     if (!user) {
-      res.clearCookie("mv_session");
+      clearSessionCookie(req, res);
       return res.status(401).json({ error: "Session expired or access revoked" });
     }
     req.user = user;
@@ -83,6 +128,9 @@ function requireAdmin(req, res, next) {
 
 module.exports = {
   signToken,
+  verifyToken,
+  cookieOptions,
+  clearSessionCookie,
   getUserFromReq,
   getLiveUser,
   requirePageAuth,

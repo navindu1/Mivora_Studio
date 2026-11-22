@@ -110,6 +110,10 @@ header { view-transition-name: mv-topbar; }
 }
 
 /* Normalized SVG pathLength="100" chart & ring stroke drawing */
+.mv-draw {
+  stroke-dasharray: 100;
+  stroke-dashoffset: var(--dash-to, 0);
+}
 .an .mv-draw {
   stroke-dasharray: 100;
   stroke-dashoffset: 100;

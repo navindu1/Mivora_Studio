@@ -4,9 +4,13 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "build": "node --check server.js config/db.js middleware/auth.js middleware/upload.js routes/pageRoutes.js routes/apiRoutes.js lib/business.js",
+    "lint": "node --check server.js config/db.js middleware/auth.js middleware/upload.js routes/pageRoutes.js routes/apiRoutes.js lib/business.js public/js/core.js public/js/modals.js public/js/pages/customers.js",
+    "test": "node --test lib/business.test.js config/db.test.js"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.5.17",
     "@supabase/supabase-js": "^2.119.2",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",

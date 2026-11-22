@@ -3,8 +3,9 @@ const bcrypt = require("bcryptjs");
 const router = express.Router();
 
 const { pool } = require("../config/db");
-const { signToken, requireApiAuth, requireAdmin } = require("../middleware/auth");
+const { signToken, cookieOptions, clearSessionCookie, requireApiAuth, requireAdmin } = require("../middleware/auth");
 const { uploadProductImage, uploadToSupabase, deleteFromSupabase } = require("../middleware/upload");
+const { validateOrderStatus, createRateLimiter } = require("../lib/business");
 
 const SZ = ["XS", "S", "M", "L", "XL", "XXL"];
 
@@ -16,31 +17,8 @@ const todayISO = () =>
     day: "2-digit",
   }).format(new Date());
 
-const loginAttempts = new Map();
-const MAX_LOGIN_FAILS = 8;
-const LOCK_WINDOW_MS = 15 * 60 * 1000;
-
-function getRateLimitError(key) {
-  const now = Date.now();
-  const rec = loginAttempts.get(key);
-  if (!rec) return null;
-  if (now > rec.resetAt) {
-    loginAttempts.delete(key);
-    return null;
-  }
-  if (rec.count >= MAX_LOGIN_FAILS) {
-    const mins = Math.max(1, Math.ceil((rec.resetAt - now) / 60000));
-    return `Too many failed login attempts. Try again in ${mins} minute(s).`;
-  }
-  return null;
-}
-
-function recordLoginFail(key) {
-  const now = Date.now();
-  const rec = loginAttempts.get(key);
-  if (!rec || now > rec.resetAt) loginAttempts.set(key, { count: 1, resetAt: now + LOCK_WINDOW_MS });
-  else rec.count += 1;
-}
+const loginLimiter = createRateLimiter(8, 15 * 60 * 1000);
+const trackLimiter = createRateLimiter(30, 10 * 60 * 1000);
 
 function parseJson(val, fallback) {
   if (val == null) return fallback;
@@ -54,6 +32,42 @@ function parseJson(val, fallback) {
 
 /* ==================== AUTH ==================== */
 
+router.post("/auth/setup", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { name, email, password } = req.body || {};
+    const cleanName = String(name || "").trim();
+    const normEmail = String(email || "").trim().toLowerCase();
+    const cleanPass = String(password || "");
+    if (!cleanName || !normEmail || cleanPass.length < 6) {
+      return res.status(400).json({ error: "Name, valid email, and password (6+ chars) are required" });
+    }
+
+    await client.query("BEGIN");
+    const cntRes = await client.query("SELECT COUNT(*)::int AS cnt FROM users");
+    if (cntRes.rows[0].cnt > 0) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "Studio admin is already configured. Please sign in." });
+    }
+
+    const hash = await bcrypt.hash(cleanPass, 10);
+    const ins = await client.query(
+      "INSERT INTO users (name, email, password_hash, role, active) VALUES ($1, $2, $3, 'admin', TRUE) RETURNING id, name, email, role",
+      [cleanName, normEmail, hash]
+    );
+    await client.query("COMMIT");
+
+    const user = ins.rows[0];
+    res.cookie("mv_session", signToken(user), cookieOptions(req));
+    res.json({ ok: true, user });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    res.status(400).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
 router.post("/auth/login", async (req, res) => {
   try {
     const { email, password } = req.body || {};
@@ -61,24 +75,18 @@ router.post("/auth/login", async (req, res) => {
 
     const normEmail = email.trim().toLowerCase();
     const limitKey = `${req.ip || "local"}|${normEmail}`;
-    const lockErr = getRateLimitError(limitKey);
+    const lockErr = loginLimiter.check(limitKey);
     if (lockErr) return res.status(429).json({ error: lockErr });
 
     const { rows } = await pool.query("SELECT * FROM users WHERE email = $1 AND active = TRUE LIMIT 1", [normEmail]);
     const user = rows[0];
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-      recordLoginFail(limitKey);
+      loginLimiter.hit(limitKey);
       return res.status(401).json({ error: "Invalid email or password" });
     }
 
-    loginAttempts.delete(limitKey);
-    const isHttps = req.secure || req.headers["x-forwarded-proto"] === "https";
-    res.cookie("mv_session", signToken(user), {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: isHttps,
-      maxAge: 1000 * 60 * 60 * 24 * 30,
-    });
+    loginLimiter.reset(limitKey);
+    res.cookie("mv_session", signToken(user), cookieOptions(req));
     res.json({ ok: true, user: { id: user.id, name: user.name, email: user.email, role: user.role } });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -86,7 +94,7 @@ router.post("/auth/login", async (req, res) => {
 });
 
 router.post("/auth/logout", (req, res) => {
-  res.clearCookie("mv_session");
+  clearSessionCookie(req, res);
   res.json({ ok: true });
 });
 
@@ -318,24 +326,24 @@ router.post("/products", requireApiAuth, uploadProductImage.single("image"), asy
     const colorImgs = uploadedUrl ? { [colorList[0]]: [uploadedUrl] } : {};
 
     await client.query("BEGIN");
-    const maxRes = await client.query("SELECT COALESCE(MAX(id), 0)::int AS max_id FROM products");
+    const seqRes = await client.query("SELECT nextval(pg_get_serial_sequence('products', 'id'))::int AS id");
+    const pid = seqRes.rows[0].id;
     const prefix = name.trim().replace(/[^a-zA-Z0-9]/g, "").slice(0, 3).toUpperCase() || "PRD";
-    const sku = `MV-${prefix}${101 + maxRes.rows[0].max_id}`;
+    const sku = `MV-${prefix}${100 + pid}`;
+    const safeCost = req.user.role === "admin" ? Math.max(0, Number(cost) || 0) : 0;
 
-    const ins = await client.query(
-      `INSERT INTO products (name, cat, sku, fabric, description, cost, price, thr, colors_json, sizes_json, image_url, color_images_json)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12::jsonb) RETURNING id`,
+    await client.query(
+      `INSERT INTO products (id, name, cat, sku, fabric, description, cost, price, thr, colors_json, sizes_json, image_url, color_images_json)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12, $13::jsonb)`,
       [
-        name.trim(), (cat || "General").trim(), sku,
+        pid, name.trim(), (cat || "General").trim(), sku,
         String(fabric || "").trim(), String(desc || "").trim(),
-        Math.max(0, Number(cost) || 0), Math.max(0, Number(price) || 0),
+        safeCost, Math.max(0, Number(price) || 0),
         Math.max(0, Number(thr) || 10),
         JSON.stringify(colorList), JSON.stringify(activeSizes),
         uploadedUrl, JSON.stringify(colorImgs),
       ]
     );
-
-    const pid = ins.rows[0].id;
     for (const c of colorList) {
       for (const s of activeSizes) {
         const q = Math.max(0, Math.floor(Number(sizeQty[s]) || 0));
@@ -714,21 +722,20 @@ router.post("/orders", requireApiAuth, async (req, res) => {
       if (have < reqQty) throw new Error(`Not enough stock for ${c}/${s} (requested ${reqQty}, only ${have} left)`);
     }
 
-    const maxRes = await client.query("SELECT COALESCE(MAX(id), 0)::int AS m FROM orders");
-    const orderCode = `MV-${1001 + maxRes.rows[0].m}`;
+    const seqRes = await client.query("SELECT nextval(pg_get_serial_sequence('orders', 'id'))::int AS id");
+    const orderId = seqRes.rows[0].id;
+    const orderCode = `MV-${1000 + orderId}`;
 
-    const ins = await client.query(
-      `INSERT INTO orders (order_code, cust_name, phone, wa, addr, channel, pay_method, status, order_date, courier, tracking_no, ship_fee, discount, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, 'Pronto', '', $9, $10, $11) RETURNING id`,
+    await client.query(
+      `INSERT INTO orders (id, order_code, cust_name, phone, wa, addr, channel, pay_method, status, order_date, courier, tracking_no, ship_fee, discount, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9, 'Pronto', '', $10, $11, $12)`,
       [
-        orderCode, cust.trim(), (phone || wa || "0700000000").trim(),
+        orderId, orderCode, cust.trim(), (phone || wa || "0700000000").trim(),
         (wa || phone || "").trim(), (addr || "").trim(), ch || "WhatsApp",
         pay || "COD", todayISO(), Math.max(0, Number(ship) || 0),
         Math.max(0, Number(disc) || 0), req.user.id,
       ]
     );
-
-    const orderId = ins.rows[0].id;
     for (const it of cleanItems) {
       const prodRes = await client.query("SELECT name, price, cost FROM products WHERE id = $1", [it.p]);
       const prod = prodRes.rows[0];
@@ -774,8 +781,9 @@ router.patch("/orders/:code", requireApiAuth, async (req, res) => {
     const vals = [];
     const add = (col, val) => { vals.push(val); fields.push(`${col} = $${vals.length}`); };
 
-    if (status !== undefined && Number(status) !== Number(order.status)) {
-      const newSt = Number(status);
+    if (status !== undefined) {
+      const newSt = validateOrderStatus(status);
+      if (newSt !== Number(order.status)) {
       const { rows: items } = await client.query("SELECT * FROM order_items WHERE order_id = $1", [order.id]);
 
       if (newSt >= 5 && !order.restocked && (newSt === 6 || restock)) {
@@ -819,6 +827,7 @@ router.patch("/orders/:code", requireApiAuth, async (req, res) => {
         add("tracking_no", "TRK" + Math.floor(480000 + Math.random() * 99999));
       }
       add("status", newSt);
+      }
     }
 
     if (cust !== undefined && cust.trim()) add("cust_name", cust.trim());
@@ -850,7 +859,8 @@ router.patch("/orders/:code", requireApiAuth, async (req, res) => {
 
 router.delete("/orders/:code", requireApiAuth, requireAdmin, async (req, res) => {
   try {
-    await pool.query("DELETE FROM orders WHERE order_code = $1", [req.params.code]);
+    const delRes = await pool.query("DELETE FROM orders WHERE order_code = $1", [req.params.code]);
+    if (delRes.rowCount === 0) return res.status(404).json({ error: "Order not found" });
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -990,16 +1000,20 @@ router.post("/batches", requireApiAuth, async (req, res) => {
     const totalQty = Object.values(sizes || {}).reduce((a, b) => a + Math.max(0, Number(b || 0)), 0);
     if (!totalQty) return res.status(400).json({ error: "Enter at least one size quantity" });
 
-    const maxRes = await pool.query("SELECT COALESCE(MAX(id), 0)::int AS m FROM purchase_batches");
-    const batchCode = `B-${201 + maxRes.rows[0].m}`;
+    const seqRes = await pool.query("SELECT nextval(pg_get_serial_sequence('purchase_batches', 'id'))::int AS id");
+    const batchId = seqRes.rows[0].id;
+    const batchCode = `B-${200 + batchId}`;
     const summary = `${prod.name} (${color}) ×${totalQty}`;
+    const isAdminUser = req.user.role === "admin";
+    const safeCost = isAdminUser ? Math.max(0, Number(cost) || 0) : 0;
+    const safeAdv = isAdminUser ? Math.max(0, Number(adv) || 0) : 0;
 
     await pool.query(
-      `INSERT INTO purchase_batches (batch_code, supplier_id, items_summary, product_id, color, size_qty_json, cost, advance, eta, status)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, 'Ordered')`,
-      [batchCode, Number(supplier_id), summary, Number(product_id), color, JSON.stringify(sizes), Math.max(0, Number(cost) || 0), Math.max(0, Number(adv) || 0), eta || todayISO()]
+      `INSERT INTO purchase_batches (id, batch_code, supplier_id, items_summary, product_id, color, size_qty_json, cost, advance, eta, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, 'Ordered')`,
+      [batchId, batchCode, Number(supplier_id), summary, Number(product_id), color, JSON.stringify(sizes), safeCost, safeAdv, eta || todayISO()]
     );
-    res.json({ ok: true });
+    res.json({ ok: true, batch_code: batchCode });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1062,8 +1076,10 @@ router.patch("/batches/:id", requireApiAuth, async (req, res) => {
 
 router.post("/events", requireApiAuth, async (req, res) => {
   try {
-    const { t, ty, d } = req.body;
-    await pool.query("INSERT INTO planner_events (title, event_type, event_date) VALUES ($1, $2, $3)", [t, ty || "Drop", d || todayISO()]);
+    const { t, ty, d } = req.body || {};
+    const title = String(t || "").trim();
+    if (!title) return res.status(400).json({ error: "Event title is required" });
+    await pool.query("INSERT INTO planner_events (title, event_type, event_date) VALUES ($1, $2, $3)", [title, ty || "Drop", d || todayISO()]);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1295,6 +1311,11 @@ router.post("/admin/clear", requireApiAuth, requireAdmin, async (req, res) => {
 
 router.get("/public/track", async (req, res) => {
   try {
+    const trackKey = `track|${req.ip || "local"}`;
+    const limitErr = trackLimiter.check(trackKey);
+    if (limitErr) return res.status(429).json({ error: limitErr });
+    trackLimiter.hit(trackKey);
+
     const code = String(req.query.code || "").trim().toUpperCase();
     const rawPhone = String(req.query.phone || "").replace(/\D/g, "");
     if (!code || rawPhone.length < 9) return res.status(400).json({ error: "Enter a valid Order ID and Phone Number" });

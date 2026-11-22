@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const { getUserFromReq, requirePageAuth } = require("../middleware/auth");
+const { getLiveUser, clearSessionCookie, requirePageAuth } = require("../middleware/auth");
+const { hasAnyUsers } = require("../config/db");
 
 const PAGES = [
   { route: "/",          id: "dash", title: "Overview",  view: "pages/dashboard", script: "dashboard" },
@@ -14,9 +15,19 @@ const PAGES = [
   { route: "/settings",  id: "set",  title: "Settings",  view: "pages/settings",  script: "settings", adminOnly: true },
 ];
 
-router.get("/login", (req, res) => {
-  if (getUserFromReq(req)) return res.redirect("/");
-  res.render("login", { pageTitle: "Sign In" });
+router.get("/login", async (req, res) => {
+  try {
+    const user = await getLiveUser(req);
+    if (user) return res.redirect("/");
+    if (req.cookies?.mv_session) clearSessionCookie(req, res);
+    const needsSetup = !(await hasAnyUsers());
+    res.render("login", {
+      pageTitle: needsSetup ? "Create Studio Admin" : "Sign In",
+      needsSetup,
+    });
+  } catch (err) {
+    res.status(500).send("Unable to load sign-in page.");
+  }
 });
 
 // Public Order Tracking Page (No login required)

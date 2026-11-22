@@ -1,4 +1,5 @@
 <%- include('partials/head') %>
+<% const isSetup = typeof needsSetup !== 'undefined' && needsSetup; %>
 <div class="login-wrap">
   <div class="g login-box">
     <div class="logo" style="padding-bottom:6px">
@@ -9,27 +10,55 @@
         <span class="lg-fb"><b>Mivora</b><small>WEAR YOUR AURA</small></span>
       </span>
     </div>
-    <p class="mu" style="margin:6px 0 0">Sign in to your studio account</p>
-    <form id="loginForm">
-      <label class="mu" style="font-size:12px;font-weight:600;display:grid;gap:6px">
-        Email
-        <input id="emailInput" type="email" placeholder="admin@mivora.lk" required autofocus>
-      </label>
-      <label class="mu" style="font-size:12px;font-weight:600;display:grid;gap:6px">
-        Password
-        <div class="pw-wrap">
-          <input id="passInput" type="password" placeholder="••••••••" required>
-          <button type="button" class="pw-eye" id="loginPwEye" aria-label="Show password">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
-              <circle cx="12" cy="12" r="3"/>
-            </svg>
-          </button>
-        </div>
-      </label>
-      <div id="errMsg" class="er" style="font-size:12px;min-height:18px"></div>
-      <button type="submit" class="btn" style="width:100%;padding:11px">Sign In</button>
-    </form>
+    <% if (isSetup) { %>
+      <p class="mu" style="margin:6px 0 0">First-run setup — create your studio owner account</p>
+      <form id="loginForm" data-mode="setup">
+        <label class="mu" style="font-size:12px;font-weight:600;display:grid;gap:6px">
+          Full Name
+          <input id="nameInput" type="text" placeholder="Studio Owner" value="Mivora Admin" required autofocus>
+        </label>
+        <label class="mu" style="font-size:12px;font-weight:600;display:grid;gap:6px">
+          Admin Email
+          <input id="emailInput" type="email" placeholder="admin@mivora.lk" required>
+        </label>
+        <label class="mu" style="font-size:12px;font-weight:600;display:grid;gap:6px">
+          Password (min 6 characters)
+          <div class="pw-wrap">
+            <input id="passInput" type="password" placeholder="Choose a strong password" minlength="6" required>
+            <button type="button" class="pw-eye" id="loginPwEye" aria-label="Show password">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </label>
+        <div id="errMsg" class="er" style="font-size:12px;min-height:18px"></div>
+        <button type="submit" id="submitBtn" class="btn" style="width:100%;padding:11px">Create Admin Account</button>
+      </form>
+    <% } else { %>
+      <p class="mu" style="margin:6px 0 0">Sign in to your studio account</p>
+      <form id="loginForm" data-mode="login">
+        <label class="mu" style="font-size:12px;font-weight:600;display:grid;gap:6px">
+          Email
+          <input id="emailInput" type="email" placeholder="admin@mivora.lk" required autofocus>
+        </label>
+        <label class="mu" style="font-size:12px;font-weight:600;display:grid;gap:6px">
+          Password
+          <div class="pw-wrap">
+            <input id="passInput" type="password" placeholder="••••••••" required>
+            <button type="button" class="pw-eye" id="loginPwEye" aria-label="Show password">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </label>
+        <div id="errMsg" class="er" style="font-size:12px;min-height:18px"></div>
+        <button type="submit" id="submitBtn" class="btn" style="width:100%;padding:11px">Sign In</button>
+      </form>
+    <% } %>
   </div>
 </div>
 
@@ -46,21 +75,33 @@
 
   document.getElementById("loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const form = e.currentTarget;
+    const isSetup = form.dataset.mode === "setup";
     const errEl = document.getElementById("errMsg");
+    const btn = document.getElementById("submitBtn");
     errEl.textContent = "";
+    btn.disabled = true;
 
     try {
-      const res = await fetch("/api/auth/login", {
+      const payload = {
+        email: document.getElementById("emailInput").value.trim(),
+        password: document.getElementById("passInput").value
+      };
+      if (isSetup) {
+        payload.name = document.getElementById("nameInput").value.trim();
+      }
+      const res = await fetch(isSetup ? "/api/auth/setup" : "/api/auth/login", {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          email: document.getElementById("emailInput").value.trim(),
-          password: document.getElementById("passInput").value
-        })
+        headers: {
+          "content-type": "application/json",
+          "x-requested-with": "XMLHttpRequest"
+        },
+        body: JSON.stringify(payload)
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        errEl.textContent = data.error || "Invalid email or password.";
+        errEl.textContent = data.error || (isSetup ? "Setup failed." : "Invalid email or password.");
+        btn.disabled = false;
         return;
       }
       sessionStorage.removeItem("mv_loaded");
@@ -68,6 +109,7 @@
       window.location.href = "/";
     } catch (err) {
       errEl.textContent = "Server connection failed.";
+      btn.disabled = false;
     }
   });
 </script>
