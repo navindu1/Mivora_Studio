@@ -1,3 +1,5 @@
+/* Mivora Studio — Restored Signature Gradient Themes + v6 Atelier Tokens */
+
 :root {
   --ac: #6A040F;
   --btn: #6A040F;
@@ -6,19 +8,19 @@
   --bg: #F6EFE4;
   --tx: #3a0a10;
   --mu: rgba(58, 10, 16, 0.64);
-  --gl: #fffdf9;
+  --sf-card: rgba(255, 253, 249, 0.76);
+  --sf-chrome: rgba(255, 252, 247, 0.68);
+  --gl: var(--sf-card);
   --gb: rgba(106, 4, 15, 0.13);
   --bd-subtle: rgba(106, 4, 15, 0.085);
   --bd-strong: rgba(106, 4, 15, 0.24);
-  --hi: rgba(255, 255, 255, 0.92);
-  --sh: 0 8px 24px rgba(74, 12, 20, 0.065), 0 1px 4px rgba(74, 12, 20, 0.04);
-  --sh-lift: 0 14px 32px rgba(74, 12, 20, 0.11), 0 3px 10px rgba(74, 12, 20, 0.05);
-  --in: rgba(106, 4, 15, 0.05);
+  --hi: rgba(255, 255, 255, 0.94);
+  --sh: 0 10px 30px rgba(106, 4, 15, 0.11), 0 1px 4px rgba(74, 12, 20, 0.04);
+  --sh-lift: 0 16px 36px rgba(74, 12, 20, 0.15), 0 3px 10px rgba(74, 12, 20, 0.06);
+  --in: rgba(106, 4, 15, 0.055);
   --sf-1: rgba(106, 4, 15, 0.045);
-  --sf-2: #f4ebe0;
+  --sf-2: rgba(255, 255, 255, 0.74);
   --sf-3: #fffdf9;
-  --sf-chrome: #fcf7f0;
-  --sf-card: #fffdf9;
   --c2: #94580b;
   --ok: #1f7a4d;
   --er: #b3261e;
@@ -27,70 +29,59 @@
 }
 
 :root[data-wp="dusk"] {
-  --bg: #26070a;
+  --bg: #2a1020;
   --tx: #f7f1e8;
   --mu: rgba(247, 241, 232, 0.7);
-  --gl: #350c11;
+  --sf-card: rgba(58, 22, 42, 0.72);
+  --sf-chrome: rgba(48, 16, 35, 0.68);
+  --gl: var(--sf-card);
   --gb: rgba(255, 230, 224, 0.14);
   --bd-subtle: rgba(255, 230, 224, 0.09);
   --bd-strong: rgba(255, 230, 224, 0.24);
-  --hi: rgba(255, 236, 230, 0.1);
-  --sh: 0 12px 32px rgba(0, 0, 0, 0.36), 0 2px 6px rgba(0, 0, 0, 0.2);
-  --sh-lift: 0 18px 42px rgba(0, 0, 0, 0.46), 0 4px 12px rgba(0, 0, 0, 0.26);
-  --in: rgba(255, 236, 230, 0.065);
-  --sf-1: rgba(255, 236, 230, 0.05);
-  --sf-2: rgba(255, 236, 230, 0.1);
-  --sf-3: #3e0f15;
-  --sf-chrome: #2f090e;
-  --sf-card: #350c11;
-  --ac: #e24c58;
+  --hi: rgba(255, 255, 255, 0.18);
+  --sh: 0 14px 38px rgba(0, 0, 0, 0.36), 0 2px 6px rgba(0, 0, 0, 0.2);
+  --sh-lift: 0 18px 44px rgba(0, 0, 0, 0.46), 0 4px 12px rgba(0, 0, 0, 0.26);
+  --in: rgba(255, 255, 255, 0.07);
+  --sf-1: rgba(255, 255, 255, 0.055);
+  --sf-2: rgba(255, 255, 255, 0.1);
+  --sf-3: #361529;
+  --ac: #ff8f9b;
   --btn: #8e0c1c;
   --gold: #f0c47a;
   --gold-soft: rgba(240, 196, 122, 0.14);
-  --c2: #f0c47a;
-  --ok: #64d89f;
-  --er: #ff7a70;
-  --ring-focus: rgba(226, 76, 88, 0.3);
+  --c2: #f2c27a;
+  --ok: #5fd39a;
+  --er: #ff7b72;
+  --ring-focus: rgba(255, 143, 155, 0.3);
   color-scheme: dark;
 }
 
 :root[data-wp="midnight"] {
-  --bg: #0f0506;
+  --bg: #0d0709;
   --tx: #f7f1e8;
   --mu: rgba(247, 241, 232, 0.68);
-  --gl: #1a090b;
-  --gb: rgba(255, 232, 228, 0.11);
+  --sf-card: rgba(30, 13, 19, 0.74);
+  --sf-chrome: rgba(22, 10, 14, 0.7);
+  --gl: var(--sf-card);
+  --gb: rgba(255, 232, 228, 0.12);
   --bd-subtle: rgba(255, 232, 228, 0.075);
   --bd-strong: rgba(255, 232, 228, 0.21);
-  --hi: rgba(255, 236, 232, 0.08);
-  --sh: 0 14px 36px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.28);
-  --sh-lift: 0 20px 46px rgba(0, 0, 0, 0.6), 0 4px 14px rgba(0, 0, 0, 0.34);
-  --in: rgba(255, 236, 232, 0.055);
-  --sf-1: rgba(255, 236, 232, 0.045);
-  --sf-2: rgba(255, 236, 232, 0.085);
-  --sf-3: #220b0e;
-  --sf-chrome: #160709;
-  --sf-card: #1a090b;
-  --ac: #e24c58;
+  --hi: rgba(255, 255, 255, 0.15);
+  --sh: 0 14px 40px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.28);
+  --sh-lift: 0 20px 46px rgba(0, 0, 0, 0.58), 0 4px 14px rgba(0, 0, 0, 0.34);
+  --in: rgba(255, 255, 255, 0.06);
+  --sf-1: rgba(255, 255, 255, 0.048);
+  --sf-2: rgba(255, 255, 255, 0.09);
+  --sf-3: #1b0c11;
+  --ac: #ff8f9b;
   --btn: #8e0c1c;
   --gold: #f0c47a;
   --gold-soft: rgba(240, 196, 122, 0.14);
-  --c2: #f0c47a;
-  --ok: #64d89f;
-  --er: #ff7a70;
-  --ring-focus: rgba(226, 76, 88, 0.3);
+  --c2: #f2c27a;
+  --ok: #5fd39a;
+  --er: #ff7b72;
+  --ring-focus: rgba(255, 143, 155, 0.3);
   color-scheme: dark;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  :root { --gl: #fffdf9; --sf-chrome: #fcf7f0; --sf-card: #fffdf9; }
-  :root[data-wp="dusk"] { --gl: #350c11; --sf-chrome: #2f090e; --sf-card: #350c11; }
-  :root[data-wp="midnight"] { --gl: #1a090b; --sf-chrome: #160709; --sf-card: #1a090b; }
-}
-
-@media (prefers-contrast: more) {
-  :root { --gb: rgba(58, 10, 16, 0.34); --bd-subtle: rgba(58, 10, 16, 0.22); }
-  :root[data-wp="dusk"], :root[data-wp="midnight"] { --gb: rgba(255, 255, 255, 0.28); --bd-subtle: rgba(255, 255, 255, 0.2); }
 }
 
 /* Standardized Top-Level Safe-Area Padding Tokens (all pages & devices) */
@@ -132,14 +123,43 @@ body {
   overflow-x: clip;
   font: 14px/1.48 "Plus Jakarta Sans", system-ui, sans-serif;
   color: var(--tx);
-  background: var(--bg);
+  background: transparent;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Solid Brand-Aligned Atelier Surfaces */
+/* Original Signature Theme-Matched Gradients */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 600px at 8% 0, rgba(232, 169, 154, 0.6), transparent),
+    radial-gradient(800px 700px at 100% 100%, rgba(201, 96, 106, 0.38), transparent),
+    radial-gradient(600px 400px at 60% 40%, rgba(255, 255, 255, 0.45), transparent),
+    var(--bg);
+}
+
+:root[data-wp="dusk"] body::before {
+  background:
+    radial-gradient(900px 600px at 10% 0, rgba(176, 69, 106, 0.52), transparent),
+    radial-gradient(700px 700px at 100% 100%, rgba(224, 128, 90, 0.32), transparent),
+    radial-gradient(700px 500px at 50% 60%, rgba(75, 27, 90, 0.42), transparent),
+    #2a1020;
+}
+
+:root[data-wp="midnight"] body::before {
+  background:
+    radial-gradient(800px 600px at 15% 10%, rgba(106, 4, 15, 0.48), transparent),
+    radial-gradient(700px 600px at 100% 100%, rgba(42, 26, 74, 0.38), transparent),
+    #0d0709;
+}
+
+/* Translucent Glass Cards & GPU-Safe Chrome Blur */
 .g {
   background: var(--sf-card);
   border: 1px solid var(--gb);
@@ -158,6 +178,27 @@ header.g,
 #toast.g,
 .login-box.g {
   background: var(--sf-chrome);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+}
+
+@media (max-width: 700px) {
+  .mdl { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root { --sf-card: #fffdf9; --sf-chrome: #fcf7f0; }
+  :root[data-wp="dusk"] { --sf-card: #36172a; --sf-chrome: #311426; }
+  :root[data-wp="midnight"] { --sf-card: #190d11; --sf-chrome: #160b0e; }
+  aside.g, header.g, #bn.g, .prof-menu.g, .mb.g, .dr.g, .dlg-box.g, .tip.g, #toast.g, .login-box.g, .bulk-dock {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root { --gb: rgba(58, 10, 16, 0.34); --bd-subtle: rgba(58, 10, 16, 0.22); }
+  :root[data-wp="dusk"], :root[data-wp="midnight"] { --gb: rgba(255, 255, 255, 0.28); --bd-subtle: rgba(255, 255, 255, 0.2); }
 }
 
 /* Accessible Keyboard Focus Rings */
@@ -184,15 +225,16 @@ textarea:focus-visible {
 .mu { color: var(--mu); }
 .gd { color: var(--gold); }
 
+/* Sleek Custom Theme Scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(226, 76, 88, 0.28) transparent;
+  scrollbar-color: rgba(255, 143, 155, 0.28) transparent;
 }
-:root[data-wp="warm"] * { scrollbar-color: rgba(106, 4, 15, 0.2) transparent; }
+:root[data-wp="warm"] * { scrollbar-color: rgba(106, 4, 15, 0.22) transparent; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(226, 76, 88, 0.24); border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(226, 76, 88, 0.44); }
-:root[data-wp="warm"] ::-webkit-scrollbar-thumb { background: rgba(106, 4, 15, 0.18); }
-:root[data-wp="warm"] ::-webkit-scrollbar-thumb:hover { background: rgba(106, 4, 15, 0.36); }
+::-webkit-scrollbar-thumb { background: rgba(255, 143, 155, 0.24); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 143, 155, 0.45); }
+:root[data-wp="warm"] ::-webkit-scrollbar-thumb { background: rgba(106, 4, 15, 0.2); }
+:root[data-wp="warm"] ::-webkit-scrollbar-thumb:hover { background: rgba(106, 4, 15, 0.38); }
 ::-webkit-scrollbar-button { display: none; }
