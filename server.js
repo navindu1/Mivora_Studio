@@ -30,6 +30,22 @@ app.use(async (req, res, next) => {
   }
 });
 
+// Dynamic absolute URL & OpenGraph social card metadata for all pages
+app.use((req, res, next) => {
+  const configured = (process.env.APP_URL || "").trim().replace(/\/+$/, "");
+  const proto = req.protocol || "https";
+  const host = req.get("host") || `localhost:${PORT}`;
+  const baseUrl = configured || `${proto}://${host}`;
+  const cleanPath = req.path === "/" ? "" : req.path;
+
+  res.locals.appBaseUrl = baseUrl;
+  res.locals.canonicalUrl = `${baseUrl}${cleanPath}`;
+  res.locals.ogImageUrl = `${baseUrl}/images/og-mivora-studio.jpg`;
+  res.locals.ogTitle = "Mivora Studio – Luxury Apparel Operations & Atelier";
+  res.locals.ogDescription = "Manage luxury apparel collections, real-time inventory, order fulfillment, and atelier finance seamlessly with Mivora Studio.";
+  next();
+});
+
 app.use("/api", apiRoutes);
 app.use("/", pageRoutes);
 

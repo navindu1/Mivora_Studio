@@ -23,6 +23,8 @@ router.get("/login", async (req, res) => {
     const needsSetup = !(await hasAnyUsers());
     res.render("login", {
       pageTitle: needsSetup ? "Create Studio Admin" : "Sign In",
+      ogTitle: "Mivora Studio – Luxury Apparel Operations & Atelier",
+      ogDescription: "Wear Your Aura. Manage bespoke apparel inventory, live orders, studio analytics, and client fulfillment with Mivora Studio.",
       needsSetup,
     });
   } catch (err) {
@@ -32,7 +34,11 @@ router.get("/login", async (req, res) => {
 
 // Public Order Tracking Page (No login required)
 router.get("/track", (req, res) => {
-  res.render("track", { pageTitle: "Track Order" });
+  res.render("track", {
+    pageTitle: "Track Your Order",
+    ogTitle: "Track Your Order – Mivora Couture Atelier",
+    ogDescription: "Follow every handcrafted step of your Mivora garment from our studio atelier to your doorstep with live courier updates.",
+  });
 });
 
 PAGES.forEach((p) => {
@@ -44,6 +50,8 @@ PAGES.forEach((p) => {
       activePage: p.id,
       pageTitle: p.title,
       pageScript: p.script,
+      ogTitle: `${p.title} · Mivora Studio – Luxury Apparel Atelier`,
+      ogDescription: "Real-time luxury apparel inventory, active order tracking, Recharts executive summary, and atelier finance by Mivora Studio.",
       user: req.user,
     });
   });

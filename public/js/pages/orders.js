@@ -86,7 +86,7 @@ function renderOrders() {
     `<div class="oc" data-flip-id="${E(o.id)}" draggable="true" ondragstart="onCardDragStart(event,'${E(o.id)}')" ondragend="onCardDragEnd(event)" onclick="invM('${E(o.id)}')">` +
       `<div class="oc-head">` +
         `<span class="oc-id">${E(o.id)}</span>` +
-        `<span class="pill">${E(o.ch)}</span>` +
+        `<span class="meta-tag">${E(o.ch)}</span>` +
       `</div>` +
       `<div class="oc-body">` +
         `<div class="oc-cust">${E(o.cust)}</div>` +
@@ -101,11 +101,19 @@ function renderOrders() {
       `</div>` +
     `</div>`;
 
-  const kan = `<div class="kan">${ST.map((s, i) => {
+  const stageBar =
+    `<div class="kan-stage-bar" id="kanStageBar" role="tablist" aria-label="Order stages">` +
+      ST.map((s, i) => {
+        const cnt = L.filter((o) => o.st === i).length;
+        return `<button type="button" class="kan-stage-pill${i === 0 ? " on" : ""}" data-stage="${i}" onclick="scrollKanToStage(${i})">${s}<em>${cnt}</em></button>`;
+      }).join("") +
+    `</div>`;
+
+  const kan = stageBar + `<div class="kan" id="ordersKan">${ST.map((s, i) => {
     const colItems = L.filter((o) => o.st === i);
     const colVal = colItems.reduce((sum, o) => sum + ot(o), 0);
     return (
-      `<div class="g col" ondragover="event.preventDefault();this.classList.add('ov')" ondragleave="this.classList.remove('ov')" ondrop="onColDrop(event,this,${i})">` +
+      `<div class="g col" data-stage="${i}" ondragover="event.preventDefault();this.classList.add('ov')" ondragleave="this.classList.remove('ov')" ondrop="onColDrop(event,this,${i})">` +
         `<h4><span>${s}</span><span class="pill">${colItems.length}</span></h4>` +
         (colVal ? `<div class="mu" style="font-size:11px;margin:-4px 4px 4px;font-weight:600">${fm(colVal)}</div>` : "") +
         (colItems.map(card).join("") || `<div class="col-empty">Drop orders here</div>`) +
@@ -119,18 +127,25 @@ function renderOrders() {
     `</tr></thead><tbody>${
       L.map((o) => {
         const waUrl = buildStatusWhatsAppUrl(o, o.st);
+        const sentInv = typeof isInvoiceSent === "function" && isInvoiceSent(o.id);
         const checked = SEL_ORD.has(o.id);
         return (
           `<tr class="${checked ? "row-sel" : ""}">` +
             `<td><input type="checkbox" aria-label="Select ${E(o.id)}" style="width:17px;height:17px;cursor:pointer" ${checked ? "checked" : ""} onchange="tgOrdSel('${E(o.id)}',this.checked)"></td>` +
-            `<td><a style="cursor:pointer;color:var(--ac);font-weight:700" onclick="invM('${E(o.id)}')">${E(o.id)}</a><div class="mu" style="font-size:11px">${o.date}</div></td>` +
+            `<td><a class="mono-code" style="cursor:pointer;color:var(--ac);font-weight:600" onclick="invM('${E(o.id)}')">${E(o.id)}</a><div class="mu" style="font-size:11px">${o.date}</div></td>` +
             `<td><b>${E(o.cust)}</b><br><small class="mu">${E(o.phone)}</small></td>` +
-            `<td><span class="pill">${E(o.ch)}</span></td>` +
+            `<td><span class="meta-tag">${E(o.ch)}</span></td>` +
             `<td class="num"><b>${fm(ot(o))}</b></td>` +
             `<td>${E(o.pay)}<br><small class="mu">${E(pay(o))}</small></td>` +
-            `<td>${E(o.courier)}<br><small class="mu">${E(o.trk) || "—"}</small></td>` +
+            `<td>${E(o.courier)}<br><small class="mu mono-code">${E(o.trk) || "—"}</small></td>` +
             `<td><select onchange="mv('${E(o.id)}',+this.value)">${ST.map((s, i) => `<option value="${i}" ${i === o.st ? "selected" : ""}>${s}</option>`).join("")}</select></td>` +
-            `<td class="num">${waUrl ? `<a class="btn sm s" target="_blank" rel="noopener" href="${waUrl}">WhatsApp</a>` : `<span class="mu">—</span>`}</td>` +
+            `<td class="num">${
+              !sentInv
+                ? `<button type="button" class="btn sm s" onclick="shareInvoiceImage('${E(o.id)}')">Send Invoice</button>`
+                : waUrl
+                  ? `<a class="btn sm s" target="_blank" rel="noopener" href="${waUrl}">WhatsApp</a>`
+                  : `<span class="mu">—</span>`
+            }</td>` +
           `</tr>`
         );
       }).join("") || `<tr><td colspan="9" class="mu" style="padding:24px;text-align:center">No orders match your filters.</td></tr>`
@@ -158,23 +173,25 @@ function renderOrders() {
     `<div class="g inv-shell">` +
       `<div class="inv-tier1">` +
         `<div class="inv-tier1-l">` +
-          `<span class="tabs"><span class="${OV === "kan" ? "on" : ""}" onclick="switchOrdersView('kan')">Board</span><span class="${OV !== "kan" ? "on" : ""}" onclick="switchOrdersView('list')">List &amp; Bulk Print</span></span>` +
-          `<small class="mu" style="font-weight:600">${L.length} order${L.length === 1 ? "" : "s"}</small>` +
+          `<span class="tabs"><span class="${OV === "kan" ? "on" : ""}" onclick="switchOrdersView('kan')">Board</span><span class="${OV !== "kan" ? "on" : ""}" onclick="switchOrdersView('list')">List &amp; Bulk</span></span>` +
+          `<span class="inv-count">${L.length} order${L.length === 1 ? "" : "s"}</span>` +
         `</div>` +
         `<div class="inv-tier1-r">` +
-          `<button type="button" class="btn sm s" onclick="selectPackedOrders()">Select Packed</button>` +
-          `<a class="btn sm s" href="/track" target="_blank" rel="noopener">Order Tracker ↗</a>` +
-          `<button type="button" class="btn sm" onclick="ordM()">+ New Order</button>` +
+          `<button type="button" class="btn sm s" onclick="selectPackedOrders()">Packed</button>` +
+          `<a class="btn sm s" href="/track" target="_blank" rel="noopener">Tracker ↗</a>` +
+          `<button type="button" class="btn sm" onclick="ordM()">+ Order</button>` +
         `</div>` +
       `</div>` +
       `<div class="inv-tier2">` +
         `<div class="chip-row">${["ALL", ...CH].map((c) => `<button type="button" class="chip ${ORD_CH === c ? "on" : ""}" onclick="ORD_CH='${c}';draw()">${c === "ALL" ? "All Channels" : c}</button>`).join("")}</div>` +
-        `<select onchange="ORD_PAY=this.value;draw()" aria-label="Filter by payment method">` +
-          `<option value="ALL" ${ORD_PAY === "ALL" ? "selected" : ""}>All Payments</option>` +
-          `<option value="COD" ${ORD_PAY === "COD" ? "selected" : ""}>COD</option>` +
-          `<option value="Bank Transfer" ${ORD_PAY === "Bank Transfer" ? "selected" : ""}>Bank Transfer</option>` +
-          `<option value="Card/BNPL" ${ORD_PAY === "Card/BNPL" ? "selected" : ""}>Card / BNPL</option>` +
-        `</select>` +
+        `<div class="inv-tier2-selects single">` +
+          `<select onchange="ORD_PAY=this.value;draw()" aria-label="Filter by payment method">` +
+            `<option value="ALL" ${ORD_PAY === "ALL" ? "selected" : ""}>All Payments</option>` +
+            `<option value="COD" ${ORD_PAY === "COD" ? "selected" : ""}>COD</option>` +
+            `<option value="Bank Transfer" ${ORD_PAY === "Bank Transfer" ? "selected" : ""}>Bank Transfer</option>` +
+            `<option value="Card/BNPL" ${ORD_PAY === "Card/BNPL" ? "selected" : ""}>Card / BNPL</option>` +
+          `</select>` +
+        `</div>` +
       `</div>` +
     `</div>` +
 
@@ -183,10 +200,60 @@ function renderOrders() {
   );
 }
 
+function scrollKanToStage(stageIdx) {
+  const kan = document.getElementById("ordersKan");
+  if (!kan) return;
+  const col = kan.querySelector(`.col[data-stage="${stageIdx}"]`);
+  if (!col) return;
+  const targetLeft = col.offsetLeft - (kan.clientWidth - col.offsetWidth) / 2;
+  kan.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+  updateKanStageActive(stageIdx);
+}
+
+function updateKanStageActive(stageIdx) {
+  const bar = document.getElementById("kanStageBar");
+  if (!bar) return;
+  bar.querySelectorAll(".kan-stage-pill").forEach((pill) => {
+    const isOn = Number(pill.dataset.stage) === stageIdx;
+    pill.classList.toggle("on", isOn);
+    if (isOn && pill.scrollIntoView) {
+      pill.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  });
+}
+
+function bindKanbanSnapSync() {
+  const kan = document.getElementById("ordersKan");
+  if (!kan || kan.dataset.snapBound === "1") return;
+  kan.dataset.snapBound = "1";
+  let raf = 0;
+  kan.addEventListener("scroll", () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const centerX = kan.scrollLeft + kan.clientWidth / 2;
+      let bestStage = 0;
+      let bestDist = Infinity;
+      kan.querySelectorAll(".col[data-stage]").forEach((col) => {
+        const colCenter = col.offsetLeft + col.offsetWidth / 2;
+        const d = Math.abs(colCenter - centerX);
+        if (d < bestDist) {
+          bestDist = d;
+          bestStage = Number(col.dataset.stage);
+        }
+      });
+      updateKanStageActive(bestStage);
+    });
+  }, { passive: true });
+}
+
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && SEL_ORD.size && !$("#m")?.classList.contains("on")) {
     clearOrdSelection();
   }
 });
 
-initPage(renderOrders, () => MVMotion.syncTabGliders());
+initPage(renderOrders, () => {
+  MVMotion.syncTabGliders();
+  bindKanbanSnapSync();
+});

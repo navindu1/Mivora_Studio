@@ -5,7 +5,7 @@ const router = express.Router();
 const { pool } = require("../config/db");
 const { signToken, cookieOptions, clearSessionCookie, requireApiAuth, requireAdmin } = require("../middleware/auth");
 const { uploadProductImage, uploadToSupabase, deleteFromSupabase } = require("../middleware/upload");
-const { validateOrderStatus, createRateLimiter } = require("../lib/business");
+const { validateOrderStatus, createRateLimiter, computeAdminSummary } = require("../lib/business");
 
 const SZ = ["XS", "S", "M", "L", "XL", "XXL"];
 
@@ -268,6 +268,46 @@ router.get("/bootstrap", requireApiAuth, async (req, res) => {
         note: shop.note || "",
       },
       P, O, X, log, sup, B, ev, notes, users,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/* ==================== REAL-TIME ADMIN DASHBOARD SUMMARY ==================== */
+
+router.get("/admin/summary", requireApiAuth, async (req, res) => {
+  try {
+    const isAdminUser = req.user.role === "admin";
+    const [settingsRes, prodRes, varRes, orderRes, itemRes, expRes] = await Promise.all([
+      pool.query("SELECT name, currency FROM shop_settings WHERE id = 1"),
+      pool.query("SELECT id, cat, price, thr, archived FROM products"),
+      pool.query("SELECT product_id, qty FROM product_variants"),
+      pool.query("SELECT id, status, order_date, pay_method, ship_fee, discount, cod_settled FROM orders"),
+      pool.query("SELECT order_id, unit_price, unit_cost, qty FROM order_items"),
+      isAdminUser
+        ? pool.query("SELECT exp_date, amount FROM expenses")
+        : Promise.resolve({ rows: [] }),
+    ]);
+
+    const shop = settingsRes.rows[0] || { name: "Mivora", currency: "LKR" };
+    const summary = computeAdminSummary({
+      products: prodRes.rows,
+      variants: varRes.rows,
+      orders: orderRes.rows,
+      orderItems: itemRes.rows,
+      expenses: expRes.rows,
+      todayStr: todayISO(),
+      isAdmin: isAdminUser,
+    });
+
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      ...summary,
+      currency: shop.currency || "LKR",
+      shopName: shop.name || "Mivora",
+      isAdmin: isAdminUser,
+      updatedAt: new Date().toISOString(),
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

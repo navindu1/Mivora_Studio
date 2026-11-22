@@ -30,7 +30,7 @@ function renderSettings() {
   ).join("");
 
   const tabsHtml =
-    `<div><span class="tabs">` +
+    `<div class="g page-bar"><span class="tabs">` +
       `<span class="${SET_TAB === "profile" ? "on" : ""}" onclick="switchSetTab('profile')">Profile</span>` +
       `<span class="${SET_TAB === "bank" ? "on" : ""}" onclick="switchSetTab('bank')">Bank Account</span>` +
       `<span class="${SET_TAB === "team" ? "on" : ""}" onclick="switchSetTab('team')">Team &amp; Access</span>` +
