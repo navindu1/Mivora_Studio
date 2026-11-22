@@ -1,4 +1,4 @@
-const CACHE_NAME = "mivora-static-v5";
+const CACHE_NAME = "mivora-static-v7";
 const STATIC_ASSETS = [
   "/css/theme.css",
   "/css/layout.css",
