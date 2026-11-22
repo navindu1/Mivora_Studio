@@ -28,9 +28,6 @@ const COLOR_LIST = [
   ["Silver", "#bfc4cc"],
 ];
 
-const CL = Object.fromEntries(COLOR_LIST);
-const CL_LOWER = Object.fromEntries(COLOR_LIST.map(([k, v]) => [k.toLowerCase(), v]));
-
 function colHex(name) {
   const raw = String(name || "").trim();
   if (!raw) return "#888888";
@@ -40,14 +37,16 @@ function colHex(name) {
   return "#888888";
 }
 
-// Display legacy lowercase colors (e.g. 'red', 'white') cleanly as Title Case
+function pSizes(p) {
+  return p && Array.isArray(p.sizes) && p.sizes.length ? p.sizes : SZ;
+}
+
 function fmtColor(name) {
   return String(name || "")
     .trim()
     .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-// Compact apparel size range label (e.g. ['XS','S','M','L','XL','XXL'] -> 'XS–XXL (6)')
 const STD_SIZE_ORD = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 function formatSizeRange(sizes) {
   if (!Array.isArray(sizes) || !sizes.length) return "";
@@ -57,7 +56,6 @@ function formatSizeRange(sizes) {
   return contiguous ? `${sizes[0]}–${sizes[sizes.length - 1]} (${sizes.length})` : `${sizes[0]}–${sizes[sizes.length - 1]} · ${sizes.length}`;
 }
 
-// Detect broken size runs (total stock > 0, >=3 sizes, at least one size has 0 total units)
 function brokenSizes(p) {
   const sizes = pSizes(p);
   const cols = p.cols || [];
@@ -65,7 +63,6 @@ function brokenSizes(p) {
   return sizes.filter((s) => cols.reduce((sum, c) => sum + (p.v[`${c}|${s}`] || 0), 0) === 0);
 }
 
-// Case-insensitive color photo lookup (handles legacy lowercase DB keys gracefully)
 function pColorImgs(p, color) {
   if (!p) return [];
   const map = p.imgs && typeof p.imgs === "object" ? p.imgs : {};
@@ -75,8 +72,6 @@ function pColorImgs(p, color) {
   return hitKey && Array.isArray(map[hitKey]) ? map[hitKey].filter(Boolean) : [];
 }
 
-
-// Returns [{ color, url }] for every uploaded photo across the product's colorways
 function pSlides(p) {
   if (!p) return [];
   const out = [];
@@ -96,6 +91,7 @@ function pSlides(p) {
   return out;
 }
 
+const CL = Object.fromEntries(COLOR_LIST);
 const EVC = {
   Drop: "#6A040F",
   Restock: "#1f7a4d",
