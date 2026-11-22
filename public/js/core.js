@@ -1,4 +1,4 @@
-// Mivora Studio v2.4 - Working Mini Sidebar, Theme Cycle Icon & Liquid Glass Dialogs
+// Mivora Studio v4 - Core Helpers & Color/Size Engine
 
 const SZ = ["XS", "S", "M", "L", "XL", "XXL"];
 const CH = ["WhatsApp", "Instagram", "TikTok", "Facebook", "Website"];
@@ -11,6 +11,7 @@ const EC = [
   "Fabric/Production",
   "Misc",
 ];
+
 const COLOR_LIST = [
   ["Black", "#171717"], ["Ivory", "#f5efe0"], ["White", "#ffffff"], ["Off White", "#f7f4eb"],
   ["Cream", "#f3e6d3"], ["Beige", "#d8c3a5"], ["Nude", "#d9b39c"], ["Champagne", "#e8d5b7"],
@@ -27,6 +28,9 @@ const COLOR_LIST = [
   ["Grey", "#888888"], ["Gray", "#888888"], ["Light Grey", "#c7c7c7"], ["Charcoal", "#3a3a3d"],
   ["Silver", "#bfc4cc"],
 ];
+
+const CL = Object.fromEntries(COLOR_LIST);
+const CL_LOWER = Object.fromEntries(COLOR_LIST.map(([k, v]) => [k.toLowerCase(), v]));
 
 function colHex(name) {
   const raw = String(name || "").trim();
@@ -91,7 +95,6 @@ function pSlides(p) {
   return out;
 }
 
-const CL = Object.fromEntries(COLOR_LIST);
 const EVC = {
   Drop: "#6A040F",
   Restock: "#1f7a4d",
