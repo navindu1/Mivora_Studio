@@ -242,32 +242,34 @@ function renderInventory() {
       `<div class="inv-tier1">` +
         `<div class="inv-tier1-l">` +
           `<span class="tabs"><span class="${VM === "grid" ? "on" : ""}" onclick="VM='grid';draw()">Grid</span><span class="${VM !== "grid" ? "on" : ""}" onclick="VM='tbl';draw()">Table</span></span>` +
-          `<select onchange="INV_SORT=this.value;draw()" aria-label="Sort products">` +
-            `<option value="newest" ${INV_SORT === "newest" ? "selected" : ""}>Sort: Newest</option>` +
-            `<option value="name" ${INV_SORT === "name" ? "selected" : ""}>Sort: Name A–Z</option>` +
-            `<option value="stock_asc" ${INV_SORT === "stock_asc" ? "selected" : ""}>Sort: Stock Low → High</option>` +
-            `<option value="stock_desc" ${INV_SORT === "stock_desc" ? "selected" : ""}>Sort: Stock High → Low</option>` +
-            `<option value="price_desc" ${INV_SORT === "price_desc" ? "selected" : ""}>Sort: Price High → Low</option>` +
-            (adm ? `<option value="margin_desc" ${INV_SORT === "margin_desc" ? "selected" : ""}>Sort: Margin High → Low</option>` : "") +
-          `</select>` +
-          `<small class="mu" style="font-weight:600">${L.length} style${L.length === 1 ? "" : "s"}</small>` +
+          `<span class="inv-count">${L.length} style${L.length === 1 ? "" : "s"}</span>` +
         `</div>` +
         `<div class="inv-tier1-r">` +
-          `<button type="button" class="btn s sm" onclick="SA=!SA;INV_CAT='ALL';draw()">${SA ? "Active Catalog" : "Archived (" + S.P.filter((p) => p.arch).length + ")"}</button>` +
+          `<button type="button" class="btn s sm" onclick="SA=!SA;INV_CAT='ALL';draw()">${SA ? "Active" : "Archived (" + S.P.filter((p) => p.arch).length + ")"}</button>` +
           `<button type="button" class="btn s sm" onclick="stkM()">Restock</button>` +
-          `<button type="button" class="btn sm" onclick="prdM()">+ Add Product</button>` +
+          `<button type="button" class="btn sm" onclick="prdM()">+ Product</button>` +
         `</div>` +
       `</div>` +
 
       `<div class="inv-tier2">` +
         `<div class="chip-row">${cats.map((c) => `<button type="button" class="chip ${c === INV_CAT ? "on" : ""}" data-cat="${E(c)}" onclick="setInvCat(this.dataset.cat)">${c === "ALL" ? "All" : E(c)}<em>${catCounts[c]}</em></button>`).join("")}</div>` +
-        `<select onchange="INV_ST=this.value;draw()" aria-label="Filter by stock status">` +
-          `<option value="ALL" ${INV_ST === "ALL" ? "selected" : ""}>All Stock Status</option>` +
-          `<option value="ok" ${INV_ST === "ok" ? "selected" : ""}>In Stock</option>` +
-          `<option value="wn" ${INV_ST === "wn" ? "selected" : ""}>Low Stock</option>` +
-          `<option value="er" ${INV_ST === "er" ? "selected" : ""}>Out of Stock</option>` +
-          `<option value="brk" ${INV_ST === "brk" ? "selected" : ""}>Broken Size Runs</option>` +
-        `</select>` +
+        `<div class="inv-tier2-selects">` +
+          `<select onchange="INV_SORT=this.value;draw()" aria-label="Sort products">` +
+            `<option value="newest" ${INV_SORT === "newest" ? "selected" : ""}>Sort: Newest</option>` +
+            `<option value="name" ${INV_SORT === "name" ? "selected" : ""}>Sort: Name A–Z</option>` +
+            `<option value="stock_asc" ${INV_SORT === "stock_asc" ? "selected" : ""}>Stock: Low → High</option>` +
+            `<option value="stock_desc" ${INV_SORT === "stock_desc" ? "selected" : ""}>Stock: High → Low</option>` +
+            `<option value="price_desc" ${INV_SORT === "price_desc" ? "selected" : ""}>Price: High → Low</option>` +
+            (adm ? `<option value="margin_desc" ${INV_SORT === "margin_desc" ? "selected" : ""}>Margin: High → Low</option>` : "") +
+          `</select>` +
+          `<select onchange="INV_ST=this.value;draw()" aria-label="Filter by stock status">` +
+            `<option value="ALL" ${INV_ST === "ALL" ? "selected" : ""}>All Stock</option>` +
+            `<option value="ok" ${INV_ST === "ok" ? "selected" : ""}>In Stock</option>` +
+            `<option value="wn" ${INV_ST === "wn" ? "selected" : ""}>Low Stock</option>` +
+            `<option value="er" ${INV_ST === "er" ? "selected" : ""}>Out of Stock</option>` +
+            `<option value="brk" ${INV_ST === "brk" ? "selected" : ""}>Broken Sizes</option>` +
+          `</select>` +
+        `</div>` +
         (hasFilters ? `<button type="button" class="btn sm s" onclick="clearInvFilters()">Clear</button>` : "") +
       `</div>` +
     `</div>` +

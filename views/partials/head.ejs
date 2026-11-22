@@ -2,8 +2,56 @@
 <html lang="en" data-wp="warm">
 <head>
   <meta charset="utf-8">
+  <%
+    const _metaTitle = typeof ogTitle !== 'undefined' && ogTitle ? ogTitle : (pageTitle + ' · Mivora Studio');
+    const _metaDesc = typeof ogDescription !== 'undefined' && ogDescription ? ogDescription : 'Manage luxury apparel collections, real-time inventory, order fulfillment, and atelier finance seamlessly with Mivora Studio.';
+    const _canonUrl = typeof canonicalUrl !== 'undefined' && canonicalUrl ? canonicalUrl : '';
+    const _ogImg = typeof ogImageUrl !== 'undefined' && ogImageUrl ? ogImageUrl : '/images/og-mivora-studio.jpg';
+    const _baseUrl = typeof appBaseUrl !== 'undefined' && appBaseUrl ? appBaseUrl : '';
+  %>
   <title><%= pageTitle %> · Mivora Studio</title>
-  <meta name="description" content="Mivora Studio — Bespoke luxury apparel operations, inventory, orders, and atelier finance.">
+  <meta name="description" content="<%= _metaDesc %>">
+  <% if (_canonUrl) { %><link rel="canonical" href="<%= _canonUrl %>"><% } %>
+
+  <!-- OpenGraph Social Share Card (WhatsApp, Facebook, LinkedIn, Telegram, iMessage) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Mivora Studio">
+  <meta property="og:locale" content="en_US">
+  <% if (_canonUrl) { %><meta property="og:url" content="<%= _canonUrl %>"><% } %>
+  <meta property="og:title" content="<%= _metaTitle %>">
+  <meta property="og:description" content="<%= _metaDesc %>">
+  <meta property="og:image" content="<%= _ogImg %>">
+  <meta property="og:image:secure_url" content="<%= _ogImg %>">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="720">
+  <meta property="og:image:alt" content="Mivora Studio – Luxury Apparel Operations & Couture Atelier">
+
+  <!-- Twitter / X Large Preview Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="<%= _metaTitle %>">
+  <meta name="twitter:description" content="<%= _metaDesc %>">
+  <meta name="twitter:image" content="<%= _ogImg %>">
+
+  <!-- Schema.org Structured Data -->
+  <script type="application/ld+json">
+    <%- JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Mivora Studio",
+      "url": _baseUrl || undefined,
+      "image": _ogImg,
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "All",
+      "description": _metaDesc,
+      "brand": {
+        "@type": "Brand",
+        "name": "Mivora",
+        "slogan": "Wear Your Aura"
+      }
+    }) %>
+  </script>
+
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#6A040F">
   <meta name="mobile-web-app-capable" content="yes">
@@ -15,9 +63,9 @@
   <link rel="apple-touch-icon" href="/icon.svg">
   <style>
     html{background:#F6EFE4;color-scheme:light}
-    html[data-wp="dusk"]{background:#2a1020;color-scheme:dark}
-    html[data-wp="midnight"]{background:#0d0709;color-scheme:dark}
-    body{margin:0;background:transparent}
+    html[data-wp="dusk"]{background:#26070a;color-scheme:dark}
+    html[data-wp="midnight"]{background:#0f0506;color-scheme:dark}
+    body{margin:0;background:inherit}
   </style>
   <script>
     (function () {

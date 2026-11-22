@@ -99,7 +99,7 @@ const EVC = {
   Drop: "#6A040F",
   Restock: "#1f7a4d",
   Photoshoot: "#8a5a14",
-  "Ad launch": "#5a3a8a",
+  "Ad launch": "#a81d31",
 };
 
 const PG = [
@@ -322,6 +322,7 @@ async function refreshData(silent = false) {
     try { sessionStorage.setItem("mv_cache", freshRaw); } catch (e) {}
 
     sync("");
+    window.dispatchEvent(new CustomEvent("mivora:data-changed"));
 
     if (!splashActive && (!silent || changed)) {
       if (silent) AN = 0;
@@ -414,20 +415,100 @@ function getTrackLink(code) {
   return `${window.location.origin}/track?code=${encodeURIComponent(code)}`;
 }
 
+const INV_SENT_KEY = "mv_inv_sent_v1";
+
+function getInvoiceSentMap() {
+  try {
+    const raw = localStorage.getItem(INV_SENT_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function isInvoiceSent(code) {
+  if (!code) return false;
+  return Boolean(getInvoiceSentMap()[code]);
+}
+
+function markInvoiceSent(code) {
+  if (!code) return;
+  try {
+    const map = getInvoiceSentMap();
+    map[code] = Date.now();
+    // Keep storage tidy (latest 500 orders)
+    const keys = Object.keys(map);
+    if (keys.length > 500) {
+      keys.sort((a, b) => map[a] - map[b]).slice(0, keys.length - 500).forEach((k) => delete map[k]);
+    }
+    localStorage.setItem(INV_SENT_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+function buildStatusWhatsAppText(o, statusIndex) {
+  const brand = (sh().name || "Mivora").trim();
+  const brandUpper = brand.toUpperCase();
+  const itemsLines = o.items
+    .map((i) => `• ${i.q}× ${i.name || pr(i.p).name} (${i.s} · ${i.c})`)
+    .join("\n");
+  const trackUrl = getTrackLink(o.id);
+  const totalStr = fm(ot(o));
+  const payLine = o.pay === "COD" ? `${totalStr} (Cash on Delivery)` : `${totalStr} (${o.pay})`;
+  const bkStr = bankText();
+  const bankBlock =
+    o.pay === "Bank Transfer" && bkStr
+      ? `\n\n*Bank Transfer Details*\n${bkStr.replace(/ \| /g, "\n")}`
+      : "";
+
+  const messages = {
+    1:
+      `*${brandUpper}*\n` +
+      `Order Confirmation\n\n` +
+      `Dear ${o.cust},\n` +
+      `Thank you for your order with ${brand}. Your order has been confirmed and is now being prepared.\n\n` +
+      `*Order Ref:* ${o.id}\n` +
+      `*Items:*\n${itemsLines}\n\n` +
+      `*Total:* ${payLine}${bankBlock}\n\n` +
+      `Track your order:\n${trackUrl}\n\n` +
+      `Warm regards,\n${brand}`,
+
+    2:
+      `*${brandUpper}*\n` +
+      `Order Packed & Ready\n\n` +
+      `Dear ${o.cust},\n` +
+      `Your order *${o.id}* has been carefully packed and scheduled for handover to *${o.courier}*.\n\n` +
+      `*Items:*\n${itemsLines}` +
+      (o.trk ? `\n*Waybill No:* ${o.trk}` : "") +
+      `\n\nTrack your order:\n${trackUrl}\n\n` +
+      `Warm regards,\n${brand}`,
+
+    3:
+      `*${brandUpper}*\n` +
+      `Order Dispatched\n\n` +
+      `Dear ${o.cust},\n` +
+      `Your order *${o.id}* is on its way via *${o.courier}*.\n\n` +
+      `*Tracking No:* ${o.trk || "Pending update"}\n` +
+      (o.pay === "COD"
+        ? `*Amount Due (COD):* ${totalStr}`
+        : `*Payment:* Prepaid (${o.pay}) — No balance due`) +
+      `\n\nTrack live status:\n${trackUrl}\n\n` +
+      `Warm regards,\n${brand}`,
+
+    4:
+      `*${brandUpper}*\n` +
+      `Order Delivered\n\n` +
+      `Dear ${o.cust},\n` +
+      `Your order *${o.id}* has been delivered. We hope you love your new ${brand} pieces.\n\n` +
+      `If you need any assistance with sizing or care, please reply directly to this message.\n\n` +
+      `Thank you for choosing ${brand}.`,
+  };
+  return messages[statusIndex] || "";
+}
+
 function buildStatusWhatsAppUrl(o, statusIndex) {
   const ph = waN(o.wa || o.phone);
   if (!ph) return "";
-  const brand = sh().name || "Mivora";
-  const itemText = o.items.map((i) => `${i.q}× ${i.name || pr(i.p).name} (${i.s}/${i.c})`).join(", ");
-  const trackUrl = getTrackLink(o.id);
-
-  const messages = {
-    1: `Hi ${o.cust}, your ${brand} order is *Confirmed*!\n\nOrder ID: *${o.id}*\nItems: ${itemText}\nTotal: *${fm(ot(o))}*\n\nTrack your order:\n${trackUrl}`,
-    2: `Hi ${o.cust}, your ${brand} order is *Packed* and ready for courier handover (${o.courier}${o.trk ? " · " + o.trk : ""}).\n\nOrder ID: *${o.id}*\nTrack your order:\n${trackUrl}`,
-    3: `Hi ${o.cust}, great news! Your ${brand} order has been *Dispatched* via *${o.courier}*.\n\nOrder ID: *${o.id}*\nTracking No: *${o.trk || "Pending"}*\n${o.pay === "COD" ? `COD Amount: *${fm(ot(o))}*` : "Payment: *Prepaid*"}\n\nTrack your order:\n${trackUrl}`,
-    4: `Hi ${o.cust}, your ${brand} order *${o.id}* has been *Delivered*! We hope you love your pieces. Thank you for choosing ${brand}!`,
-  };
-  const msg = messages[statusIndex];
+  const msg = buildStatusWhatsAppText(o, statusIndex);
   if (!msg) return "";
   return `https://wa.me/${ph}?text=${encodeURIComponent(msg)}`;
 }

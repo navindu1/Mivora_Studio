@@ -1192,6 +1192,7 @@ async function addO() {
     toast(`Order ${res.order_code} created`, "ok");
     await refreshData();
     invM(res.order_code);
+    promptFirstInvoiceSend(res.order_code);
   } catch (err) {
     showAlert(err.message, { title: "Could Not Create Order", type: "er" });
   }
@@ -1261,14 +1262,33 @@ async function mv(code, newStatus) {
 
     if ([1, 2, 3, 4].includes(newStatus)) {
       const updatedOrder = S.O.find((x) => x.id === code);
-      const waUrl = updatedOrder ? buildStatusWhatsAppUrl(updatedOrder, newStatus) : "";
-      if (waUrl) {
-        const sendWa = await showConfirm(`Order ${code} is now ${ST[newStatus]}. Send a WhatsApp update to ${updatedOrder.cust}?`, {
-          title: "Notify Customer",
-          confirmText: "Send WhatsApp",
-          cancelText: "Skip",
-        });
-        if (sendWa) window.open(waUrl, "_blank", "noopener");
+      if (updatedOrder) {
+        const sentAlready = typeof isInvoiceSent === "function" && isInvoiceSent(code);
+        if (!sentAlready && newStatus === 1) {
+          prewarmInvoicePng(code);
+          const sendInv = await showConfirm(
+            `Order ${code} is Confirmed. Share the designed Mivora invoice image with ${updatedOrder.cust} first?`,
+            {
+              title: "Send Invoice First",
+              confirmText: "Send Invoice Image",
+              cancelText: "Skip",
+            }
+          );
+          if (sendInv) await shareInvoiceImage(code);
+        } else {
+          const waUrl = buildStatusWhatsAppUrl(updatedOrder, newStatus);
+          if (waUrl) {
+            const sendWa = await showConfirm(
+              `Order ${code} is now ${ST[newStatus]}. Send a clean WhatsApp status update to ${updatedOrder.cust}?`,
+              {
+                title: `Send "${ST[newStatus]}" Update`,
+                confirmText: "Send WhatsApp",
+                cancelText: "Skip",
+              }
+            );
+            if (sendWa) window.open(waUrl, "_blank", "noopener");
+          }
+        }
       }
     }
   } catch (err) {
@@ -1604,31 +1624,509 @@ function switchDocTab(id, tab) {
   }
 }
 
+/* ==================== HIGH-RES PNG INVOICE GENERATOR & SMART WHATSAPP SHARE ==================== */
+
+let INV_LOGO_IMG = null;
+const INV_PNG_CACHE = {}; // { [sig]: { file, blob } }
+
+function loadInvoiceLogo() {
+  if (INV_LOGO_IMG && INV_LOGO_IMG.complete && INV_LOGO_IMG.naturalWidth > 0) {
+    return Promise.resolve(INV_LOGO_IMG);
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => { INV_LOGO_IMG = img; resolve(img); };
+    img.onerror = () => resolve(null);
+    img.src = `${window.location.origin}/images/logos/logo-invoice.png`;
+  });
+}
+
+function invoiceCacheSig(o) {
+  const s = sh();
+  return JSON.stringify([o.id, o.date, o.st, o.cust, o.phone, o.addr, o.pay, o.set, o.courier, o.trk, o.ship, o.disc, o.items, s.name, s.phone, s.addr, s.bank_name, s.bank_acc_no]);
+}
+
+function wrapCanvasLines(ctx, text, maxW, maxLines = 4) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const lines = [];
+  let cur = words[0];
+  for (let i = 1; i < words.length; i++) {
+    const next = cur + " " + words[i];
+    if (ctx.measureText(next).width <= maxW) {
+      cur = next;
+    } else {
+      lines.push(cur);
+      cur = words[i];
+      if (lines.length >= maxLines - 1) break;
+    }
+  }
+  lines.push(cur);
+  return lines.slice(0, maxLines);
+}
+
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+async function renderInvoicePngBlob(o) {
+  const sig = invoiceCacheSig(o);
+  if (INV_PNG_CACHE[o.id] && INV_PNG_CACHE[o.id].sig === sig) {
+    return INV_PNG_CACHE[o.id];
+  }
+
+  const s = sh();
+  const logoImg = await loadInvoiceLogo();
+  const sub = o.items.reduce((a, i) => a + (i.pr ?? pr(i.p).price) * i.q, 0);
+  const total = ot(o);
+
+  const W = 1200;
+  const padX = 72;
+  const contentW = W - padX * 2;
+  const rowH = 68;
+  const itemRowsH = Math.max(1, o.items.length) * rowH;
+  const H = Math.max(1380, 680 + itemRowsH + 340);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  // Clean crisp white paper canvas
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  // Burgundy luxury top ribbon
+  ctx.fillStyle = "#6A040F";
+  ctx.fillRect(0, 0, W, 16);
+
+  // Ivory header band
+  const headH = 236;
+  ctx.fillStyle = "#faf6f0";
+  ctx.fillRect(0, 16, W, headH);
+  ctx.strokeStyle = "#ece3d8";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 16 + headH);
+  ctx.lineTo(W, 16 + headH);
+  ctx.stroke();
+
+  // Left Header: Brand logo + studio details
+  let brandBottomY = 120;
+  if (logoImg) {
+    const maxLH = 86;
+    const maxLW = 310;
+    const ratio = Math.min(maxLW / logoImg.naturalWidth, maxLH / logoImg.naturalHeight);
+    const dw = Math.round(logoImg.naturalWidth * ratio);
+    const dh = Math.round(logoImg.naturalHeight * ratio);
+    ctx.drawImage(logoImg, padX, 54, dw, dh);
+    brandBottomY = 54 + dh + 18;
+  } else {
+    ctx.fillStyle = "#6A040F";
+    ctx.font = "600 54px Georgia, serif";
+    ctx.fillText(s.name || "Mivora", padX, 114);
+    ctx.fillStyle = "#8c5a60";
+    ctx.font = "700 15px 'Plus Jakarta Sans', system-ui, sans-serif";
+    ctx.fillText("WEAR YOUR AURA", padX, 144);
+    brandBottomY = 166;
+  }
+
+  ctx.fillStyle = "#665559";
+  ctx.font = "500 20px 'Plus Jakarta Sans', system-ui, sans-serif";
+  if (s.addr) {
+    ctx.fillText(s.addr, padX, brandBottomY);
+    brandBottomY += 28;
+  }
+  if (s.phone) {
+    ctx.fillText(s.phone, padX, brandBottomY);
+  }
+
+  // Right Header: Sales Invoice title, ID, date, payment pill
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#6A040F";
+  ctx.font = "700 18px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText("SALES INVOICE", W - padX, 78);
+
+  ctx.fillStyle = "#23181b";
+  ctx.font = "800 40px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText(String(o.id), W - padX, 126);
+
+  ctx.fillStyle = "#665559";
+  ctx.font = "500 20px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText(`Issued: ${o.date}`, W - padX, 160);
+
+  const badgeText = `${o.pay} · ${pay(o)}`;
+  ctx.font = "700 18px 'Plus Jakarta Sans', system-ui, sans-serif";
+  const badgeW = Math.ceil(ctx.measureText(badgeText).width) + 38;
+  const badgeH = 38;
+  const badgeX = W - padX - badgeW;
+  const badgeY = 180;
+  const isCod = o.pay === "COD";
+  drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 19);
+  ctx.fillStyle = isCod ? "#fdf4e4" : "#e8f6ee";
+  ctx.fill();
+  ctx.strokeStyle = isCod ? "rgba(138, 90, 20, 0.35)" : "rgba(31, 122, 77, 0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = isCod ? "#8a5a14" : "#1f7a4d";
+  ctx.textAlign = "center";
+  ctx.fillText(badgeText, badgeX + badgeW / 2, badgeY + 25);
+
+  // Billed To & Order Details
+  let y = 304;
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#8c5a60";
+  ctx.font = "700 16px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText("BILLED TO", padX, y);
+
+  ctx.fillStyle = "#23181b";
+  ctx.font = "700 28px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText(o.cust || "Customer", padX, y + 36);
+
+  ctx.fillStyle = "#554448";
+  ctx.font = "500 21px 'Plus Jakarta Sans', system-ui, sans-serif";
+  let leftY = y + 68;
+  if (o.phone) {
+    ctx.fillText(o.phone, padX, leftY);
+    leftY += 30;
+  }
+  const addrLines = wrapCanvasLines(ctx, o.addr || "—", 540, 3);
+  addrLines.forEach((ln) => {
+    ctx.fillText(ln, padX, leftY);
+    leftY += 29;
+  });
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#8c5a60";
+  ctx.font = "700 16px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText("ORDER DETAILS", W - padX, y);
+
+  ctx.fillStyle = "#554448";
+  ctx.font = "500 21px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText(`Status: ${ST[o.st] || "New"}`, W - padX, y + 38);
+  ctx.fillText(`Channel: ${o.ch || "Direct"}`, W - padX, y + 70);
+  ctx.fillText(`Courier: ${o.courier || "Standard"}${o.trk ? ` (${o.trk})` : ""}`, W - padX, y + 102);
+
+  // Itemized Table
+  y = Math.max(leftY + 26, 466);
+  const colItem = padX + 18;
+  const colVar = padX + 440;
+  const colQty = padX + 675;
+  const colRate = padX + 865;
+  const colAmt = W - padX - 18;
+
+  // Table header
+  ctx.fillStyle = "#faf6f0";
+  ctx.fillRect(padX, y, contentW, 54);
+  ctx.strokeStyle = "#e6dacb";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(padX, y);
+  ctx.lineTo(W - padX, y);
+  ctx.moveTo(padX, y + 54);
+  ctx.lineTo(W - padX, y + 54);
+  ctx.stroke();
+
+  ctx.fillStyle = "#6A040F";
+  ctx.font = "700 16px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("ITEM", colItem, y + 33);
+  ctx.fillText("VARIANT", colVar, y + 33);
+  ctx.textAlign = "center";
+  ctx.fillText("QTY", colQty, y + 33);
+  ctx.textAlign = "right";
+  ctx.fillText("RATE", colRate, y + 33);
+  ctx.fillText("AMOUNT", colAmt, y + 33);
+
+  y += 54;
+  o.items.forEach((it, idx) => {
+    const unit = it.pr ?? pr(it.p).price;
+    const itemName = String(it.name || pr(it.p).name || "Item");
+    ctx.fillStyle = idx % 2 ? "#fdfbf8" : "#ffffff";
+    ctx.fillRect(padX, y, contentW, rowH);
+
+    ctx.strokeStyle = "#f0e8de";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(padX, y + rowH);
+    ctx.lineTo(W - padX, y + rowH);
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#23181b";
+    ctx.font = "600 21px 'Plus Jakarta Sans', system-ui, sans-serif";
+    const nameTrim = wrapCanvasLines(ctx, itemName, 390, 1)[0] || itemName;
+    ctx.fillText(nameTrim, colItem, y + 41);
+
+    ctx.fillStyle = "#665559";
+    ctx.font = "500 20px 'Plus Jakarta Sans', system-ui, sans-serif";
+    ctx.fillText(`${it.s} / ${it.c}`, colVar, y + 41);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#23181b";
+    ctx.font = "600 21px 'Plus Jakarta Sans', system-ui, sans-serif";
+    ctx.fillText(String(it.q), colQty, y + 41);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#665559";
+    ctx.font = "500 20px 'Plus Jakarta Sans', system-ui, sans-serif";
+    ctx.fillText(fm(unit), colRate, y + 41);
+
+    ctx.fillStyle = "#23181b";
+    ctx.font = "700 21px 'Plus Jakarta Sans', system-ui, sans-serif";
+    ctx.fillText(fm(unit * it.q), colAmt, y + 41);
+
+    y += rowH;
+  });
+
+  // Payment Note / Bank Card (Left) + Totals Card (Right)
+  const cardsY = Math.max(y + 44, H - 360);
+  const leftCardW = 540;
+  const rightCardW = contentW - leftCardW - 34;
+  const rightCardX = padX + leftCardW + 34;
+  const cardH = 212;
+
+  drawRoundedRect(ctx, padX, cardsY, leftCardW, cardH, 16);
+  ctx.fillStyle = "#faf6f0";
+  ctx.fill();
+  ctx.strokeStyle = "#ece3d8";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#6A040F";
+  ctx.font = "700 16px 'Plus Jakarta Sans', system-ui, sans-serif";
+  if (o.pay === "Bank Transfer" && (s.bank_name || s.bank_acc_no || s.bank)) {
+    ctx.fillText("BANK TRANSFER DETAILS", padX + 26, cardsY + 38);
+    ctx.fillStyle = "#4c3b3f";
+    ctx.font = "500 19px 'Plus Jakarta Sans', system-ui, sans-serif";
+    const lines = [];
+    if (s.bank_name) lines.push(`Bank: ${s.bank_name}`);
+    if (s.bank_branch) lines.push(`Branch: ${s.bank_branch}`);
+    if (s.bank_acc_name) lines.push(`Account: ${s.bank_acc_name}`);
+    if (s.bank_acc_no) lines.push(`Acc No: ${s.bank_acc_no}`);
+    if (!lines.length && s.bank) lines.push(s.bank);
+    lines.slice(0, 5).forEach((ln, i) => ctx.fillText(ln, padX + 26, cardsY + 72 + i * 28));
+  } else {
+    ctx.fillText("PAYMENT NOTE", padX + 26, cardsY + 38);
+    ctx.fillStyle = "#554448";
+    ctx.font = "500 20px 'Plus Jakarta Sans', system-ui, sans-serif";
+    const noteStr =
+      o.pay === "COD"
+        ? "Cash on Delivery: Please keep the exact total ready for the courier upon delivery."
+        : `Paid via ${o.pay}. No balance due upon delivery.`;
+    wrapCanvasLines(ctx, noteStr, leftCardW - 52, 4).forEach((ln, i) => {
+      ctx.fillText(ln, padX + 26, cardsY + 76 + i * 30);
+    });
+  }
+
+  // Right Totals Card
+  drawRoundedRect(ctx, rightCardX, cardsY, rightCardW, cardH, 16);
+  ctx.fillStyle = "#faf6f0";
+  ctx.fill();
+  ctx.strokeStyle = "#ece3d8";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  let ty = cardsY + 42;
+  const drawTotRow = (label, val, color = "#554448") => {
+    ctx.textAlign = "left";
+    ctx.fillStyle = color;
+    ctx.font = "500 20px 'Plus Jakarta Sans', system-ui, sans-serif";
+    ctx.fillText(label, rightCardX + 26, ty);
+    ctx.textAlign = "right";
+    ctx.font = "700 20px 'Plus Jakarta Sans', system-ui, sans-serif";
+    ctx.fillText(val, rightCardX + rightCardW - 26, ty);
+    ty += 34;
+  };
+
+  drawTotRow("Subtotal", fm(sub));
+  if (o.ship) drawTotRow("Delivery Fee", fm(o.ship));
+  if (o.disc) drawTotRow("Discount", `− ${fm(o.disc)}`, "#1f7a4d");
+
+  const divY = cardsY + cardH - 72;
+  ctx.strokeStyle = "#e2d5c6";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(rightCardX + 26, divY);
+  ctx.lineTo(rightCardX + rightCardW - 26, divY);
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#6A040F";
+  ctx.font = "800 26px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText("Grand Total", rightCardX + 26, divY + 44);
+  ctx.textAlign = "right";
+  ctx.fillText(fm(total), rightCardX + rightCardW - 26, divY + 44);
+
+  // Footer band
+  const footH = 82;
+  ctx.fillStyle = "#faf6f0";
+  ctx.fillRect(0, H - footH, W, footH);
+  ctx.strokeStyle = "#ece3d8";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, H - footH);
+  ctx.lineTo(W, H - footH);
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#7a656a";
+  ctx.font = "500 19px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText(s.note || "Thank you for choosing Mivora. Wear your aura.", W / 2, H - 33);
+
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png", 0.96));
+  const file = new File([blob], `Mivora-Invoice-${o.id}.png`, { type: "image/png" });
+  const entry = { sig, blob, file };
+  INV_PNG_CACHE[o.id] = entry;
+  return entry;
+}
+
+function prewarmInvoicePng(code) {
+  const o = S.O.find((x) => x.id === code);
+  if (o) renderInvoicePngBlob(o).catch(() => {});
+}
+
+async function downloadInvoicePng(code) {
+  const o = S.O.find((x) => x.id === code);
+  if (!o) return;
+  try {
+    const { blob } = await renderInvoicePngBlob(o);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Mivora-Invoice-${o.id}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1200);
+    toast(`Invoice ${o.id} PNG saved`, "ok");
+  } catch (err) {
+    showAlert("Could not generate invoice image.", { title: "Invoice Export Failed", type: "er" });
+  }
+}
+
+async function shareInvoiceImage(code) {
+  const o = S.O.find((x) => x.id === code);
+  if (!o) return;
+  const ph = waN(o.wa || o.phone);
+  const brand = (sh().name || "Mivora").trim();
+
+  try {
+    const cached = INV_PNG_CACHE[o.id];
+    const sig = invoiceCacheSig(o);
+    const { blob, file } = cached && cached.sig === sig ? cached : await renderInvoicePngBlob(o);
+
+    // 1. Mobile Native Share Sheet (iOS Safari / Android Chrome): sends the actual Invoice PNG straight to WhatsApp!
+    if (typeof navigator !== "undefined" && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: `${brand} Invoice ${o.id}`,
+        });
+        markInvoiceSent(o.id);
+        toast(`Invoice ${o.id} shared`, "ok");
+        if ($("#m")?.classList.contains("on")) invM(o.id);
+        draw();
+        return;
+      } catch (shareErr) {
+        if (shareErr && shareErr.name === "AbortError") return; // User cancelled share sheet
+      }
+    }
+
+    // 2. Desktop / Fallback: copy PNG to clipboard (if supported) + save PNG + open customer WhatsApp chat
+    let copied = false;
+    try {
+      if (navigator.clipboard && window.ClipboardItem) {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        copied = true;
+      }
+    } catch {}
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Mivora-Invoice-${o.id}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1200);
+
+    markInvoiceSent(o.id);
+    if (ph) {
+      window.open(`https://wa.me/${ph}`, "_blank", "noopener");
+      toast(copied ? "Invoice copied & saved — paste (Ctrl+V) in WhatsApp!" : "Invoice PNG saved — attach it in WhatsApp!", "ok");
+    } else {
+      toast("Invoice PNG downloaded (add WhatsApp number to open chat)", "ok");
+    }
+    if ($("#m")?.classList.contains("on")) invM(o.id);
+    draw();
+  } catch (err) {
+    showAlert(err.message || "Could not prepare invoice image.", { title: "Invoice Share Failed", type: "er" });
+  }
+}
+
+async function promptFirstInvoiceSend(code) {
+  const o = S.O.find((x) => x.id === code);
+  if (!o) return;
+  prewarmInvoicePng(code);
+  const ok = await showConfirm(
+    `Order ${code} has been created for ${o.cust}. Send the Mivora invoice image directly via WhatsApp now?`,
+    {
+      title: "Send Invoice Now",
+      confirmText: "Send Invoice",
+      cancelText: "Later",
+    }
+  );
+  if (ok) await shareInvoiceImage(code);
+}
+
 function invM(id) {
   const o = S.O.find((x) => x.id === id);
   if (!o) return;
-  const ph = waN(o.wa || o.phone);
-  const bkStr = bankText();
-  const trackUrl = `${window.location.origin}/track?code=${encodeURIComponent(o.id)}`;
-  const tx =
-    `Hi ${o.cust}, thank you for your ${sh().name} order!\n\n` +
-    `Order ID: *${o.id}*\n` +
-    `Items: ${o.items.map((i) => `${i.q}× ${i.name || pr(i.p).name} (${i.s}/${i.c})`).join(", ")}\n` +
-    `Delivery: ${fm(o.ship || 0)}\n` +
-    `Total: *${fm(ot(o))}*${o.pay === "COD" ? " (Cash on Delivery)" : ""}` +
-    (o.pay === "Bank Transfer" && bkStr ? `\n\nBank Transfer Details:\n${bkStr.replace(/ \| /g, "\n")}` : "") +
-    (o.trk ? `\nCourier: ${o.courier} (${o.trk})` : "") +
-    `\n\nTrack your order:\n${trackUrl}`;
+  prewarmInvoicePng(o.id);
+
+  const sentInv = typeof isInvoiceSent === "function" && isInvoiceSent(o.id);
   const statusWa = buildStatusWhatsAppUrl(o, o.st);
+  const confirmWa = buildStatusWhatsAppUrl(o, 1);
+  const nextWaUrl = statusWa || confirmWa;
+  const nextWaLabel = statusWa ? `Send "${ST[o.st]}" Update` : "Send Confirmation Message";
   const isInv = DOC_TAB !== "lbl";
+
   const stepperHtml = o.st < 5
-  ? `<div class="ord-stepper">` +
-      ST.slice(0, 5).map((label, idx) => {
-        const cls = idx < o.st ? "done" : idx === o.st ? "now" : "";
-        return `<button type="button" class="ord-st-btn ${cls}" onclick="mv('${E(o.id)}',${idx}).then(()=>{if($('#m')?.classList.contains('on'))invM('${E(o.id)}')})">${idx < o.st ? "✓ " : ""}${label}</button>`;
-      }).join("") +
-    `</div>`
-  : "";
+    ? `<div class="ord-stepper">` +
+        ST.slice(0, 5).map((label, idx) => {
+          const cls = idx < o.st ? "done" : idx === o.st ? "now" : "";
+          return `<button type="button" class="ord-st-btn ${cls}" onclick="mv('${E(o.id)}',${idx}).then(()=>{if($('#m')?.classList.contains('on'))invM('${E(o.id)}')})">${idx < o.st ? "✓ " : ""}${label}</button>`;
+        }).join("") +
+      `</div>`
+    : "";
+
+  const notifyBlock = !sentInv
+    ? `<div class="inv-send-card">` +
+        `<div class="inv-send-meta"><span>Step 1 · Initial Invoice</span><span class="pill wn">Not sent</span></div>` +
+        `<button type="button" class="btn" onclick="shareInvoiceImage('${E(o.id)}')">Send Invoice Image (WhatsApp)</button>` +
+        `<div class="inv-send-hint">First send shares the designed Mivora invoice directly. Future status updates will send clean WhatsApp messages.</div>` +
+      `</div>` +
+      (nextWaUrl ? `<a class="btn s sm" target="_blank" rel="noopener" href="${nextWaUrl}">${nextWaLabel} (Text)</a>` : "")
+    : `<div class="inv-send-card is-sent">` +
+        `<div class="inv-send-meta"><span class="ok">✓ Invoice Sent</span><span class="pill ok">Updates Active</span></div>` +
+        (nextWaUrl
+          ? `<a class="btn" target="_blank" rel="noopener" href="${nextWaUrl}">${nextWaLabel} (WhatsApp)</a>`
+          : `<button type="button" class="btn" onclick="shareInvoiceImage('${E(o.id)}')">Resend Invoice Image</button>`) +
+        `<button type="button" class="btn s sm" onclick="shareInvoiceImage('${E(o.id)}')">Resend Invoice Image</button>` +
+      `</div>`;
 
   M(
     `<div class="g mb ord-modal">` +
@@ -1650,13 +2148,12 @@ function invM(id) {
           `<label>WhatsApp Number<input value="${E(o.wa || o.phone)}" placeholder="077 123 4567" onchange="patchOrder('${o.id}',{wa:this.value},true)"></label>` +
 
           `<div style="height:1px;background:var(--gb);margin:2px 0"></div>` +
-          `<a class="btn" target="_blank" rel="noopener" onclick="if(!'${ph}'){event.preventDefault();showAlert('Please enter a valid Sri Lankan WhatsApp number (07x xxx xxxx) first.',{title:'Missing WhatsApp Number',type:'wn'})}" href="https://wa.me/${ph}?text=${encodeURIComponent(tx)}">WhatsApp Invoice</a>` +
-          (statusWa ? `<a class="btn s" target="_blank" rel="noopener" href="${statusWa}">Send "${ST[o.st]}" Update</a>` : "") +
+          notifyBlock +
 
           `<div class="ord-act-grid">` +
+            `<button type="button" class="btn s sm" onclick="downloadInvoicePng('${E(o.id)}')">Save PNG Invoice</button>` +
             `<button type="button" class="btn s sm" onclick="printDoc('${o.id}','inv')">Print A4 Invoice</button>` +
             `<button type="button" class="btn s sm" onclick="printDoc('${o.id}','lbl')">Print Label</button>` +
-            `<button type="button" class="btn s sm" onclick="dl('${o.id}','inv')">Save Invoice</button>` +
             `<button type="button" class="btn s sm" onclick="dl('${o.id}','lbl')">Save Label</button>` +
           `</div>` +
 

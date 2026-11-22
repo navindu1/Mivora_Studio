@@ -5,7 +5,13 @@ function renderSuppliers() {
   const supName = (id) => (S.sup.find((s) => s.id == id) || { name: "Unknown" }).name;
 
   return (
-    `<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn s" onclick="supM()">+ Supplier</button><button type="button" class="btn" onclick="bM()">+ Purchase Batch</button></div>` +
+    `<div class="g page-bar is-stack">` +
+      `<div class="page-bar-l"><span class="page-bar-title">Suppliers &amp; Batches</span><span class="inv-count">${S.sup.length} supplier${S.sup.length === 1 ? "" : "s"} · ${S.B.length} batch${S.B.length === 1 ? "" : "es"}</span></div>` +
+      `<div class="page-bar-r">` +
+        `<button type="button" class="btn s sm" onclick="supM()">+ Supplier</button>` +
+        `<button type="button" class="btn sm" onclick="bM()">+ Purchase Batch</button>` +
+      `</div>` +
+    `</div>` +
     `<div class="grid c2e">${
       S.sup.map((s) =>
         `<div class="g card" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">` +

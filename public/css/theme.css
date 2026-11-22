@@ -2,94 +2,90 @@
   --ac: #6A040F;
   --btn: #6A040F;
   --gold: #b08135;
-  --gold-soft: rgba(176, 129, 53, 0.16);
+  --gold-soft: rgba(176, 129, 53, 0.14);
   --bg: #F6EFE4;
-  --tx: #2e080d;
-  --mu: rgba(46, 8, 13, 0.64);
-  --gl: rgba(255, 252, 247, 0.86);
+  --tx: #3a0a10;
+  --mu: rgba(58, 10, 16, 0.64);
+  --gl: #fffdf9;
   --gb: rgba(106, 4, 15, 0.13);
   --bd-subtle: rgba(106, 4, 15, 0.085);
   --bd-strong: rgba(106, 4, 15, 0.24);
-  --hi: rgba(255, 255, 255, 0.96);
-  --sh: 0 10px 30px rgba(74, 12, 20, 0.075), 0 2px 6px rgba(74, 12, 20, 0.04);
-  --sh-lift: 0 18px 40px rgba(74, 12, 20, 0.12), 0 4px 12px rgba(74, 12, 20, 0.05);
-  --in: rgba(106, 4, 15, 0.048);
-  --sf-1: rgba(106, 4, 15, 0.04);
-  --sf-2: rgba(255, 255, 255, 0.82);
+  --hi: rgba(255, 255, 255, 0.92);
+  --sh: 0 8px 24px rgba(74, 12, 20, 0.065), 0 1px 4px rgba(74, 12, 20, 0.04);
+  --sh-lift: 0 14px 32px rgba(74, 12, 20, 0.11), 0 3px 10px rgba(74, 12, 20, 0.05);
+  --in: rgba(106, 4, 15, 0.05);
+  --sf-1: rgba(106, 4, 15, 0.045);
+  --sf-2: #f4ebe0;
   --sf-3: #fffdf9;
-  --sf-chrome: rgba(253, 249, 243, 0.86);
-  --sf-card: rgba(255, 253, 249, 0.88);
+  --sf-chrome: #fcf7f0;
+  --sf-card: #fffdf9;
   --c2: #94580b;
-  --ok: #15693f;
+  --ok: #1f7a4d;
   --er: #b3261e;
-  --ring-focus: rgba(106, 4, 15, 0.24);
+  --ring-focus: rgba(106, 4, 15, 0.22);
   color-scheme: light;
 }
 
 :root[data-wp="dusk"] {
-  --bg: #240d1b;
+  --bg: #26070a;
   --tx: #f7f1e8;
-  --mu: rgba(247, 241, 232, 0.68);
-  --gl: rgba(52, 20, 38, 0.78);
-  --gb: rgba(255, 241, 224, 0.13);
-  --bd-subtle: rgba(255, 241, 224, 0.08);
-  --bd-strong: rgba(255, 241, 224, 0.22);
-  --hi: rgba(255, 245, 230, 0.16);
-  --sh: 0 14px 36px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.18);
-  --sh-lift: 0 20px 48px rgba(0, 0, 0, 0.46), 0 4px 14px rgba(0, 0, 0, 0.24);
-  --in: rgba(255, 245, 235, 0.06);
-  --sf-1: rgba(255, 245, 235, 0.048);
-  --sf-2: rgba(255, 245, 235, 0.095);
-  --sf-3: #331526;
-  --sf-chrome: rgba(42, 16, 31, 0.84);
-  --sf-card: rgba(52, 20, 38, 0.86);
-  --ac: #ff9aa5;
-  --btn: #930d1e;
-  --gold: #e6c178;
-  --gold-soft: rgba(230, 193, 120, 0.14);
-  --c2: #f4c983;
+  --mu: rgba(247, 241, 232, 0.7);
+  --gl: #350c11;
+  --gb: rgba(255, 230, 224, 0.14);
+  --bd-subtle: rgba(255, 230, 224, 0.09);
+  --bd-strong: rgba(255, 230, 224, 0.24);
+  --hi: rgba(255, 236, 230, 0.1);
+  --sh: 0 12px 32px rgba(0, 0, 0, 0.36), 0 2px 6px rgba(0, 0, 0, 0.2);
+  --sh-lift: 0 18px 42px rgba(0, 0, 0, 0.46), 0 4px 12px rgba(0, 0, 0, 0.26);
+  --in: rgba(255, 236, 230, 0.065);
+  --sf-1: rgba(255, 236, 230, 0.05);
+  --sf-2: rgba(255, 236, 230, 0.1);
+  --sf-3: #3e0f15;
+  --sf-chrome: #2f090e;
+  --sf-card: #350c11;
+  --ac: #e24c58;
+  --btn: #8e0c1c;
+  --gold: #f0c47a;
+  --gold-soft: rgba(240, 196, 122, 0.14);
+  --c2: #f0c47a;
   --ok: #64d89f;
-  --er: #ff827a;
-  --ring-focus: rgba(255, 154, 165, 0.28);
+  --er: #ff7a70;
+  --ring-focus: rgba(226, 76, 88, 0.3);
   color-scheme: dark;
 }
 
 :root[data-wp="midnight"] {
-  --bg: #0c0608;
+  --bg: #0f0506;
   --tx: #f7f1e8;
-  --mu: rgba(247, 241, 232, 0.66);
-  --gl: rgba(24, 11, 15, 0.86);
-  --gb: rgba(255, 241, 224, 0.11);
-  --bd-subtle: rgba(255, 241, 224, 0.072);
-  --bd-strong: rgba(255, 241, 224, 0.2);
-  --hi: rgba(255, 245, 230, 0.13);
-  --sh: 0 16px 40px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.3);
-  --sh-lift: 0 24px 54px rgba(0, 0, 0, 0.65), 0 4px 16px rgba(0, 0, 0, 0.35);
-  --in: rgba(255, 245, 235, 0.052);
-  --sf-1: rgba(255, 245, 235, 0.042);
-  --sf-2: rgba(255, 245, 235, 0.085);
-  --sf-3: #180c10;
-  --sf-chrome: rgba(20, 9, 13, 0.86);
-  --sf-card: rgba(24, 12, 16, 0.9);
-  --ac: #ff9aa5;
-  --btn: #930d1e;
-  --gold: #e2bc72;
-  --gold-soft: rgba(226, 188, 114, 0.13);
-  --c2: #f4c983;
+  --mu: rgba(247, 241, 232, 0.68);
+  --gl: #1a090b;
+  --gb: rgba(255, 232, 228, 0.11);
+  --bd-subtle: rgba(255, 232, 228, 0.075);
+  --bd-strong: rgba(255, 232, 228, 0.21);
+  --hi: rgba(255, 236, 232, 0.08);
+  --sh: 0 14px 36px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.28);
+  --sh-lift: 0 20px 46px rgba(0, 0, 0, 0.6), 0 4px 14px rgba(0, 0, 0, 0.34);
+  --in: rgba(255, 236, 232, 0.055);
+  --sf-1: rgba(255, 236, 232, 0.045);
+  --sf-2: rgba(255, 236, 232, 0.085);
+  --sf-3: #220b0e;
+  --sf-chrome: #160709;
+  --sf-card: #1a090b;
+  --ac: #e24c58;
+  --btn: #8e0c1c;
+  --gold: #f0c47a;
+  --gold-soft: rgba(240, 196, 122, 0.14);
+  --c2: #f0c47a;
   --ok: #64d89f;
-  --er: #ff827a;
-  --ring-focus: rgba(255, 154, 165, 0.28);
+  --er: #ff7a70;
+  --ring-focus: rgba(226, 76, 88, 0.3);
   color-scheme: dark;
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  :root { --gl: #fcf8f2; --sf-chrome: #fcf8f2; --sf-card: #fffdf9; }
-  :root[data-wp="dusk"] { --gl: #351629; --sf-chrome: #2d1122; --sf-card: #351629; }
-  :root[data-wp="midnight"] { --gl: #180c10; --sf-chrome: #14090d; --sf-card: #180c10; }
-  .g, aside, header, #bn, .prof-menu, .mb, .dr, .dlg-box, .tip, #toast, .login-box {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-  }
+  :root { --gl: #fffdf9; --sf-chrome: #fcf7f0; --sf-card: #fffdf9; }
+  :root[data-wp="dusk"] { --gl: #350c11; --sf-chrome: #2f090e; --sf-card: #350c11; }
+  :root[data-wp="midnight"] { --gl: #1a090b; --sf-chrome: #160709; --sf-card: #1a090b; }
 }
 
 @media (prefers-contrast: more) {
@@ -97,8 +93,32 @@
   :root[data-wp="dusk"], :root[data-wp="midnight"] { --gb: rgba(255, 255, 255, 0.28); --bd-subtle: rgba(255, 255, 255, 0.2); }
 }
 
+/* Standardized Top-Level Safe-Area Padding Tokens (all pages & devices) */
+:root {
+  --safe-x: 16px;
+  --safe-y: 16px;
+  --safe-top: calc(var(--safe-y) + env(safe-area-inset-top, 0px));
+  --safe-right: calc(var(--safe-x) + env(safe-area-inset-right, 0px));
+  --safe-bottom: calc(var(--safe-y) + env(safe-area-inset-bottom, 0px));
+  --safe-left: calc(var(--safe-x) + env(safe-area-inset-left, 0px));
+}
+
+@media (max-width: 900px) {
+  :root {
+    --safe-x: 14px;
+    --safe-y: 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  :root {
+    --safe-x: 12px;
+    --safe-y: 12px;
+  }
+}
+
 html {
-  scroll-padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  scroll-padding-top: var(--safe-top);
   overflow-x: clip;
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
@@ -112,58 +132,14 @@ body {
   overflow-x: clip;
   font: 14px/1.48 "Plus Jakarta Sans", system-ui, sans-serif;
   color: var(--tx);
-  background: transparent;
+  background: var(--bg);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Silk Editorial Ambient Canvas */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  background:
-    radial-gradient(960px 620px at 6% -4%, rgba(232, 169, 154, 0.44), transparent 68%),
-    radial-gradient(760px 580px at 96% 6%, rgba(212, 176, 114, 0.2), transparent 64%),
-    radial-gradient(840px 680px at 100% 100%, rgba(196, 92, 102, 0.26), transparent 68%),
-    radial-gradient(640px 440px at 56% 42%, rgba(255, 255, 255, 0.54), transparent 70%),
-    var(--bg);
-}
-
-:root[data-wp="dusk"] body::before {
-  background:
-    radial-gradient(920px 620px at 8% -4%, rgba(176, 69, 106, 0.42), transparent 68%),
-    radial-gradient(680px 520px at 92% 8%, rgba(230, 193, 120, 0.13), transparent 65%),
-    radial-gradient(740px 680px at 100% 100%, rgba(214, 118, 86, 0.22), transparent 68%),
-    radial-gradient(720px 500px at 50% 58%, rgba(75, 27, 90, 0.34), transparent 72%),
-    #240d1b;
-}
-
-:root[data-wp="midnight"] body::before {
-  background:
-    radial-gradient(860px 600px at 12% 4%, rgba(122, 8, 22, 0.4), transparent 68%),
-    radial-gradient(640px 480px at 92% 6%, rgba(226, 188, 114, 0.085), transparent 65%),
-    radial-gradient(740px 620px at 100% 100%, rgba(48, 24, 72, 0.28), transparent 70%),
-    #0c0608;
-}
-
-/* Ultra-Subtle Editorial Atelier Grain (Zero Network Cost) */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0.022;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-/* Performance-First Elevated Atelier Surface:
-   Content panels use crisp solid/high-opacity elevated surfaces (zero GPU blur cost per card).
-   True backdrop-filter glass is reserved strictly for floating chrome & overlays below. */
+/* Solid Brand-Aligned Atelier Surfaces */
 .g {
   background: var(--sf-card);
   border: 1px solid var(--gb);
@@ -182,8 +158,6 @@ header.g,
 #toast.g,
 .login-box.g {
   background: var(--sf-chrome);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
 }
 
 /* Accessible Keyboard Focus Rings */
@@ -212,13 +186,13 @@ textarea:focus-visible {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 154, 165, 0.24) transparent;
+  scrollbar-color: rgba(226, 76, 88, 0.28) transparent;
 }
 :root[data-wp="warm"] * { scrollbar-color: rgba(106, 4, 15, 0.2) transparent; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255, 154, 165, 0.22); border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(255, 154, 165, 0.42); }
+::-webkit-scrollbar-thumb { background: rgba(226, 76, 88, 0.24); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(226, 76, 88, 0.44); }
 :root[data-wp="warm"] ::-webkit-scrollbar-thumb { background: rgba(106, 4, 15, 0.18); }
 :root[data-wp="warm"] ::-webkit-scrollbar-thumb:hover { background: rgba(106, 4, 15, 0.36); }
 ::-webkit-scrollbar-button { display: none; }
