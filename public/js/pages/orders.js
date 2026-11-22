@@ -40,27 +40,22 @@ function renderOrders() {
 
   const card = (o) =>
     `<div class="oc" draggable="true" ondragstart="event.dataTransfer.setData('text','${o.id}')" onclick="invM('${o.id}')">` +
-  `<div class="oc-head">` +
-    `<span class="oc-id">${E(o.id)}</span>` +
-    `<span class="pill">${E(o.ch)}</span>` +
-  `</div>` +
-  `<div class="oc-body">` +
-    `<div class="oc-cust">${E(o.cust)}</div>` +
-    `<div class="oc-items">${o.items.map((i) => `${E(i.name || pr(i.p).name)} · ${E(i.s)}/${E(i.c)} ×${i.q}`).join("<br>")}</div>` +
-  `</div>` +
-  `<div class="oc-meta">` +
-    `<span class="oc-price">${fm(ot(o))}</span>` +
-    `<span class="pill ${o.pay === "COD" ? "wn" : "ok"}">${E(o.pay)}</span>` +
-  `</div>` +
-  `<div class="oc-foot" onclick="event.stopPropagation()">` +
-    `<select class="mvs" onchange="mv('${o.id}',+this.value)">${ST.map((s, idx) => `<option value="${idx}" ${idx === o.st ? "selected" : ""}>${s}</option>`).join("")}</select>` +
-  `</div>` +
-`</div>`
-
-    `<b>${o.id}</b> <span class="pill">${o.ch}</span><div>${E(o.cust)}</div>` +
-    `<div class="mu">${o.items.map((i) => `${E(i.name || pr(i.p).name)} ${i.s}/${E(i.c)} ×${i.q}`).join(", ")}</div>` +
-    `<div style="display:flex;justify-content:space-between;margin-top:6px"><b>${fm(ot(o))}</b><span class="pill">${o.pay}</span></div>` +
-    `<select class="mvs" onclick="event.stopPropagation()" onchange="mv('${o.id}',+this.value)">${ST.map((s, i) => `<option value="${i}" ${i === o.st ? "selected" : ""}>${s}</option>`).join("")}</select></div>`;
+      `<div class="oc-head">` +
+        `<span class="oc-id">${E(o.id)}</span>` +
+        `<span class="pill">${E(o.ch)}</span>` +
+      `</div>` +
+      `<div class="oc-body">` +
+        `<div class="oc-cust">${E(o.cust)}</div>` +
+        `<div class="oc-items">${o.items.map((i) => `${E(i.name || pr(i.p).name)} · ${E(i.s)}/${E(i.c)} ×${i.q}`).join("<br>")}</div>` +
+      `</div>` +
+      `<div class="oc-meta">` +
+        `<span class="oc-price">${fm(ot(o))}</span>` +
+        `<span class="pill ${o.pay === "COD" ? "wn" : "ok"}">${E(o.pay)}</span>` +
+      `</div>` +
+      `<div class="oc-foot" onclick="event.stopPropagation()">` +
+        `<select class="mvs" onchange="mv('${o.id}',+this.value)">${ST.map((s, idx) => `<option value="${idx}" ${idx === o.st ? "selected" : ""}>${s}</option>`).join("")}</select>` +
+      `</div>` +
+    `</div>`;
 
   const kan = `<div class="kan">${ST.map(
     (s, i) =>
