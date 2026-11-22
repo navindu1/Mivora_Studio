@@ -1,4 +1,4 @@
-// Mivora Studio v3.2 - Zero-Bug Production Modals
+// Mivora Studio v5.1 - Production Modals + Smart 1st-Invoice -> WhatsApp Text Flow
 
 const M = (h) => { $("#m").innerHTML = h; setTimeout(lbl); $("#m").classList.add("on"); };
 const cm = () => { $("#m").classList.remove("on"); $("#m").innerHTML = ""; };
@@ -74,10 +74,10 @@ const TAG_STATE = {
   editSizes: [],
   mxColor: "",
   mxIdx: 0,
-  mxTab: "stock", // "stock" | "details"
+  mxTab: "stock",
 };
 
-let MX_DRAFT = null; // { pid, map: {}, orig: {} }
+let MX_DRAFT = null;
 
 const PRESET_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Free"];
 const DEFAULT_CATS = ["Tops", "Dresses", "Frocks", "Pants", "Skirts", "Co-ord Sets", "Abayas", "Sarees", "Outerwear", "Accessories"];
@@ -271,7 +271,7 @@ function handleSizeTagKey(e, stateKey, cbKey) {
   }
 }
 
-/* ==================== 2-COLUMN ADD PRODUCT STUDIO (UNIFIED SINGLE-BORDER STOCK STRIP) ==================== */
+/* ==================== 2-COLUMN ADD PRODUCT STUDIO ==================== */
 
 function prdM() {
   TAG_STATE.addCols = ["Black", "Ivory"];
@@ -387,7 +387,6 @@ function refreshAddProdUI() {
 
   if ($("#addColCount")) $("#addColCount").textContent = `${TAG_STATE.addCols.length} color${TAG_STATE.addCols.length === 1 ? "" : "s"}`;
 
-  // Clean single-line search bar to add colorways (no redundant duplicate pills)
   cw.innerHTML =
     `<div class="tag-field" style="margin-bottom:0">` +
       `<div class="cw-search">` +
@@ -401,7 +400,6 @@ function refreshAddProdUI() {
       `<div class="tag-sug" id="addCol_sug"></div>` +
     `</div>`;
 
-  // Unified 2-column Colorway & Media Cards (replaces cluttered stacked rows)
   const camSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.2"/><path d="M8.5 5 10 3h4l1.5 2"/></svg>`;
 
   pw.innerHTML = TAG_STATE.addCols.length
@@ -479,7 +477,6 @@ async function queueAddPhotos(color, input) {
   }
   refreshAddProdUI();
 }
-
 
 function rmQueuedAddPhoto(color, idx) {
   if (!TAG_STATE.addPhotos[color]) return;
@@ -1063,7 +1060,7 @@ async function doRs() {
   }
 }
 
-/* ==================== ORDERS (CREATE + FULL EDIT + WHATSAPP) ==================== */
+/* ==================== ORDERS (CREATE + FULL EDIT + SMART WHATSAPP FLOW) ==================== */
 
 let OI = [];
 
@@ -1263,14 +1260,14 @@ async function mv(code, newStatus) {
     if ([1, 2, 3, 4].includes(newStatus)) {
       const updatedOrder = S.O.find((x) => x.id === code);
       if (updatedOrder) {
-        const sentAlready = typeof isInvoiceSent === "function" && isInvoiceSent(code);
-        if (!sentAlready && newStatus === 1) {
+        const needFirstInv = newStatus === 1 && typeof needsInitialInvoice === "function" && needsInitialInvoice(updatedOrder);
+        if (needFirstInv) {
           prewarmInvoicePng(code);
           const sendInv = await showConfirm(
-            `Order ${code} is Confirmed. Share the designed Mivora invoice image with ${updatedOrder.cust} first?`,
+            `Order ${code} is Confirmed. Send the Mivora invoice first? (Every status update after this will send as a clean WhatsApp text message.)`,
             {
-              title: "Send Invoice First",
-              confirmText: "Send Invoice Image",
+              title: "Step 1 · Send Invoice",
+              confirmText: "Send Invoice",
               cancelText: "Skip",
             }
           );
@@ -1279,10 +1276,10 @@ async function mv(code, newStatus) {
           const waUrl = buildStatusWhatsAppUrl(updatedOrder, newStatus);
           if (waUrl) {
             const sendWa = await showConfirm(
-              `Order ${code} is now ${ST[newStatus]}. Send a clean WhatsApp status update to ${updatedOrder.cust}?`,
+              `Order ${code} is now ${ST[newStatus]}. Send the WhatsApp text update (with Order ID & Tracking Link) to ${updatedOrder.cust}?`,
               {
-                title: `Send "${ST[newStatus]}" Update`,
-                confirmText: "Send WhatsApp",
+                title: `Send "${ST[newStatus]}" Text Update`,
+                confirmText: "Send WhatsApp Text",
                 cancelText: "Skip",
               }
             );
@@ -1627,7 +1624,7 @@ function switchDocTab(id, tab) {
 /* ==================== HIGH-RES PNG INVOICE GENERATOR & SMART WHATSAPP SHARE ==================== */
 
 let INV_LOGO_IMG = null;
-const INV_PNG_CACHE = {}; // { [sig]: { file, blob } }
+const INV_PNG_CACHE = {};
 
 function loadInvoiceLogo() {
   if (INV_LOGO_IMG && INV_LOGO_IMG.complete && INV_LOGO_IMG.naturalWidth > 0) {
@@ -1703,15 +1700,12 @@ async function renderInvoicePngBlob(o) {
   canvas.height = H;
   const ctx = canvas.getContext("2d");
 
-  // Clean crisp white paper canvas
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H);
 
-  // Burgundy luxury top ribbon
   ctx.fillStyle = "#6A040F";
   ctx.fillRect(0, 0, W, 16);
 
-  // Ivory header band
   const headH = 236;
   ctx.fillStyle = "#faf6f0";
   ctx.fillRect(0, 16, W, headH);
@@ -1722,7 +1716,6 @@ async function renderInvoicePngBlob(o) {
   ctx.lineTo(W, 16 + headH);
   ctx.stroke();
 
-  // Left Header: Brand logo + studio details
   let brandBottomY = 120;
   if (logoImg) {
     const maxLH = 86;
@@ -1752,7 +1745,6 @@ async function renderInvoicePngBlob(o) {
     ctx.fillText(s.phone, padX, brandBottomY);
   }
 
-  // Right Header: Sales Invoice title, ID, date, payment pill
   ctx.textAlign = "right";
   ctx.fillStyle = "#6A040F";
   ctx.font = "700 18px 'Plus Jakarta Sans', system-ui, sans-serif";
@@ -1783,7 +1775,6 @@ async function renderInvoicePngBlob(o) {
   ctx.textAlign = "center";
   ctx.fillText(badgeText, badgeX + badgeW / 2, badgeY + 25);
 
-  // Billed To & Order Details
   let y = 304;
   ctx.textAlign = "left";
   ctx.fillStyle = "#8c5a60";
@@ -1818,7 +1809,6 @@ async function renderInvoicePngBlob(o) {
   ctx.fillText(`Channel: ${o.ch || "Direct"}`, W - padX, y + 70);
   ctx.fillText(`Courier: ${o.courier || "Standard"}${o.trk ? ` (${o.trk})` : ""}`, W - padX, y + 102);
 
-  // Itemized Table
   y = Math.max(leftY + 26, 466);
   const colItem = padX + 18;
   const colVar = padX + 440;
@@ -1826,7 +1816,6 @@ async function renderInvoicePngBlob(o) {
   const colRate = padX + 865;
   const colAmt = W - padX - 18;
 
-  // Table header
   ctx.fillStyle = "#faf6f0";
   ctx.fillRect(padX, y, contentW, 54);
   ctx.strokeStyle = "#e6dacb";
@@ -1890,7 +1879,6 @@ async function renderInvoicePngBlob(o) {
     y += rowH;
   });
 
-  // Payment Note / Bank Card (Left) + Totals Card (Right)
   const cardsY = Math.max(y + 44, H - 360);
   const leftCardW = 540;
   const rightCardW = contentW - leftCardW - 34;
@@ -1931,7 +1919,6 @@ async function renderInvoicePngBlob(o) {
     });
   }
 
-  // Right Totals Card
   drawRoundedRect(ctx, rightCardX, cardsY, rightCardW, cardH, 16);
   ctx.fillStyle = "#faf6f0";
   ctx.fill();
@@ -1970,7 +1957,6 @@ async function renderInvoicePngBlob(o) {
   ctx.textAlign = "right";
   ctx.fillText(fm(total), rightCardX + rightCardW - 26, divY + 44);
 
-  // Footer band
   const footH = 82;
   ctx.fillStyle = "#faf6f0";
   ctx.fillRect(0, H - footH, W, footH);
@@ -2017,18 +2003,45 @@ async function downloadInvoicePng(code) {
   }
 }
 
+function markOrderInvSentManually(code) {
+  markInvoiceSent(code);
+  toast("Marked invoice as sent — switched to WhatsApp Text mode", "ok");
+  if ($("#m")?.classList.contains("on")) invM(code);
+  draw();
+}
+
+function sendOrderTextAndMark(code) {
+  const o = S.O.find((x) => x.id === code);
+  if (!o) return;
+  const waUrl = buildStatusWhatsAppUrl(o, o.st);
+  if (!waUrl) return toast("Add a valid WhatsApp number first", "er");
+  markInvoiceSent(o.id);
+  window.open(waUrl, "_blank", "noopener");
+  if ($("#m")?.classList.contains("on")) invM(o.id);
+  draw();
+}
+
+function copyStatusMessage(code) {
+  const o = S.O.find((x) => x.id === code);
+  if (!o) return;
+  const txt = buildStatusWhatsAppText(o, o.st);
+  if (!txt) return toast("No text template for this status", "er");
+  navigator.clipboard?.writeText(txt).then(() => toast("WhatsApp message copied", "ok"));
+}
+
 async function shareInvoiceImage(code) {
   const o = S.O.find((x) => x.id === code);
   if (!o) return;
   const ph = waN(o.wa || o.phone);
   const brand = (sh().name || "Mivora").trim();
+  const caption = typeof buildInvoiceCaptionText === "function" ? buildInvoiceCaptionText(o) : "";
 
   try {
     const cached = INV_PNG_CACHE[o.id];
     const sig = invoiceCacheSig(o);
     const { blob, file } = cached && cached.sig === sig ? cached : await renderInvoicePngBlob(o);
 
-    // 1. Mobile Native Share Sheet (iOS Safari / Android Chrome): sends the actual Invoice PNG straight to WhatsApp!
+    // 1. Mobile Native Share Sheet (iPhone / Android): sends the actual Invoice PNG straight to WhatsApp
     if (typeof navigator !== "undefined" && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({
@@ -2036,16 +2049,16 @@ async function shareInvoiceImage(code) {
           title: `${brand} Invoice ${o.id}`,
         });
         markInvoiceSent(o.id);
-        toast(`Invoice ${o.id} shared`, "ok");
+        toast("Invoice sent — future updates will send as WhatsApp text", "ok");
         if ($("#m")?.classList.contains("on")) invM(o.id);
         draw();
         return;
       } catch (shareErr) {
-        if (shareErr && shareErr.name === "AbortError") return; // User cancelled share sheet
+        if (shareErr && shareErr.name === "AbortError") return;
       }
     }
 
-    // 2. Desktop / Fallback: copy PNG to clipboard (if supported) + save PNG + open customer WhatsApp chat
+    // 2. Desktop / Fallback: copy PNG to clipboard + download PNG + open WhatsApp with Order ID & Tracking Link caption
     let copied = false;
     try {
       if (navigator.clipboard && window.ClipboardItem) {
@@ -2065,10 +2078,18 @@ async function shareInvoiceImage(code) {
 
     markInvoiceSent(o.id);
     if (ph) {
-      window.open(`https://wa.me/${ph}`, "_blank", "noopener");
-      toast(copied ? "Invoice copied & saved — paste (Ctrl+V) in WhatsApp!" : "Invoice PNG saved — attach it in WhatsApp!", "ok");
+      const waChatUrl = caption
+        ? `https://wa.me/${ph}?text=${encodeURIComponent(caption)}`
+        : `https://wa.me/${ph}`;
+      window.open(waChatUrl, "_blank", "noopener");
+      toast(
+        copied
+          ? "Invoice copied — paste (Ctrl+V) in WhatsApp! Next updates will send as text."
+          : "Invoice PNG saved — attach in WhatsApp! Next updates will send as text.",
+        "ok"
+      );
     } else {
-      toast("Invoice PNG downloaded (add WhatsApp number to open chat)", "ok");
+      toast("Invoice PNG saved (add WhatsApp number to open chat)", "ok");
     }
     if ($("#m")?.classList.contains("on")) invM(o.id);
     draw();
@@ -2082,9 +2103,9 @@ async function promptFirstInvoiceSend(code) {
   if (!o) return;
   prewarmInvoicePng(code);
   const ok = await showConfirm(
-    `Order ${code} has been created for ${o.cust}. Send the Mivora invoice image directly via WhatsApp now?`,
+    `Order ${code} has been created for ${o.cust}. Send the initial Mivora invoice now? (Subsequent status updates will send as WhatsApp text messages.)`,
     {
-      title: "Send Invoice Now",
+      title: "Send Initial Invoice",
       confirmText: "Send Invoice",
       cancelText: "Later",
     }
@@ -2097,11 +2118,9 @@ function invM(id) {
   if (!o) return;
   prewarmInvoicePng(o.id);
 
-  const sentInv = typeof isInvoiceSent === "function" && isInvoiceSent(o.id);
+  const needInv = typeof needsInitialInvoice === "function" ? needsInitialInvoice(o) : false;
   const statusWa = buildStatusWhatsAppUrl(o, o.st);
-  const confirmWa = buildStatusWhatsAppUrl(o, 1);
-  const nextWaUrl = statusWa || confirmWa;
-  const nextWaLabel = statusWa ? `Send "${ST[o.st]}" Update` : "Send Confirmation Message";
+  const nextWaLabel = `Send "${ST[o.st]}" Text (WhatsApp)`;
   const isInv = DOC_TAB !== "lbl";
 
   const stepperHtml = o.st < 5
@@ -2113,19 +2132,33 @@ function invM(id) {
       `</div>`
     : "";
 
-  const notifyBlock = !sentInv
+  const notifyBlock = o.st >= 5
     ? `<div class="inv-send-card">` +
-        `<div class="inv-send-meta"><span>Step 1 · Initial Invoice</span><span class="pill wn">Not sent</span></div>` +
-        `<button type="button" class="btn" onclick="shareInvoiceImage('${E(o.id)}')">Send Invoice Image (WhatsApp)</button>` +
-        `<div class="inv-send-hint">First send shares the designed Mivora invoice directly. Future status updates will send clean WhatsApp messages.</div>` +
-      `</div>` +
-      (nextWaUrl ? `<a class="btn s sm" target="_blank" rel="noopener" href="${nextWaUrl}">${nextWaLabel} (Text)</a>` : "")
+        `<div class="inv-send-meta"><span>Order ${E(ST[o.st])}</span><span class="pill er">Closed</span></div>` +
+        `<button type="button" class="btn s sm" onclick="shareInvoiceImage('${E(o.id)}')">Export Invoice PNG</button>` +
+      `</div>`
+    : needInv
+    ? `<div class="inv-send-card">` +
+        `<div class="inv-send-meta">` +
+          `<span>Step 1 · Initial Invoice</span>` +
+          `<div style="display:flex;align-items:center;gap:6px">` +
+            `<span class="pill wn">Pending</span>` +
+            `<button type="button" class="inv-mark-btn" onclick="markOrderInvSentManually('${E(o.id)}')">Mark Sent</button>` +
+          `</div>` +
+        `</div>` +
+        `<button type="button" class="btn" onclick="shareInvoiceImage('${E(o.id)}')">Send Invoice (1st Time)</button>` +
+        `<div class="inv-send-hint">1st click shares the Mivora invoice. Every update after that automatically sends as a clean WhatsApp text message.</div>` +
+        (statusWa ? `<button type="button" class="btn s sm" onclick="sendOrderTextAndMark('${E(o.id)}')">Send Text Message Instead</button>` : "") +
+      `</div>`
     : `<div class="inv-send-card is-sent">` +
-        `<div class="inv-send-meta"><span class="ok">✓ Invoice Sent</span><span class="pill ok">Updates Active</span></div>` +
-        (nextWaUrl
-          ? `<a class="btn" target="_blank" rel="noopener" href="${nextWaUrl}">${nextWaLabel} (WhatsApp)</a>`
-          : `<button type="button" class="btn" onclick="shareInvoiceImage('${E(o.id)}')">Resend Invoice Image</button>`) +
-        `<button type="button" class="btn s sm" onclick="shareInvoiceImage('${E(o.id)}')">Resend Invoice Image</button>` +
+        `<div class="inv-send-meta"><span class="ok">✓ Invoice Sent</span><span class="pill ok">Text Updates</span></div>` +
+        (statusWa
+          ? `<a class="btn" target="_blank" rel="noopener" href="${statusWa}">${nextWaLabel}</a>`
+          : `<button type="button" class="btn" disabled>Add WhatsApp Number</button>`) +
+        `<div class="ord-act-grid">` +
+          `<button type="button" class="btn s sm" onclick="copyStatusMessage('${E(o.id)}')">Copy Text</button>` +
+          `<button type="button" class="btn s sm" onclick="shareInvoiceImage('${E(o.id)}')">Resend Invoice</button>` +
+        `</div>` +
       `</div>`;
 
   M(
@@ -2144,15 +2177,15 @@ function invM(id) {
         `<div class="ord-side">` +
           `<label>Order Status<select onchange="mv('${E(o.id)}',+this.value).then(()=>{if($('#m')?.classList.contains('on'))invM('${E(o.id)}')})">${ST.map((s, i) => `<option value="${i}" ${i === o.st ? "selected" : ""}>${s}</option>`).join("")}</select></label>` +
           `<label>Courier Service<select onchange="patchOrder('${o.id}',{courier:this.value},true)">${["Pronto", "Domex", "Koombiyo", "PromptX", "Other"].map((c) => `<option ${c === o.courier ? "selected" : ""}>${c}</option>`).join("")}</select></label>` +
-          `<label>Tracking Number<input value="${E(o.trk)}" placeholder="e.g. TRK480210" onchange="patchOrder('${o.id}',{trk:this.value},true)"></label>` +
-          `<label>WhatsApp Number<input value="${E(o.wa || o.phone)}" placeholder="077 123 4567" onchange="patchOrder('${o.id}',{wa:this.value},true)"></label>` +
+          `<label>Tracking Number<input value="${E(o.trk)}" placeholder="Tracking Number" onchange="patchOrder('${o.id}',{trk:this.value},true)"></label>` +
+          `<label>WhatsApp Number<input value="${E(o.wa || o.phone)}" placeholder="Phone Number" onchange="patchOrder('${o.id}',{wa:this.value},true)"></label>` +
 
           `<div style="height:1px;background:var(--gb);margin:2px 0"></div>` +
           notifyBlock +
 
           `<div class="ord-act-grid">` +
-            `<button type="button" class="btn s sm" onclick="downloadInvoicePng('${E(o.id)}')">Save PNG Invoice</button>` +
-            `<button type="button" class="btn s sm" onclick="printDoc('${o.id}','inv')">Print A4 Invoice</button>` +
+            `<button type="button" class="btn s sm" onclick="downloadInvoicePng('${E(o.id)}')">Save PNG</button>` +
+            `<button type="button" class="btn s sm" onclick="printDoc('${o.id}','inv')">Print A4</button>` +
             `<button type="button" class="btn s sm" onclick="printDoc('${o.id}','lbl')">Print Label</button>` +
             `<button type="button" class="btn s sm" onclick="dl('${o.id}','lbl')">Save Label</button>` +
           `</div>` +
@@ -2221,7 +2254,8 @@ function drw(ph) {
     `<h3>Order history</h3>` +
     c.o.map((o) => `<div style="padding:6px 0;border-bottom:1px solid var(--gb);cursor:pointer" onclick="invM('${o.id}')">${o.id} · ${o.date} · <b>${fm(ot(o))}</b> <span class="pill">${ST[o.st]}</span></div>`).join("") +
     `<h3>Notes</h3><textarea rows="4" onchange="saveNote('${c.ph}',this.value)">${E(S.notes[c.ph] || "")}</textarea>`;
-  MVMotion.toggleDrawer($("#dr"), true);
+  if (window.MVMotion) MVMotion.toggleDrawer($("#dr"), true);
+  else $("#dr").classList.add("on");
 }
 
 async function saveNote(phone, note) {
@@ -2346,8 +2380,6 @@ async function addB() {
     showAlert(err.message, { title: "Batch Creation Failed", type: "er" });
   }
 }
-
-
 
 async function bst(dbId, val) {
   const b = S.B.find((x) => x.dbId === dbId);

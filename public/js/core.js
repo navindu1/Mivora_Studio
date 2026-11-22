@@ -1,4 +1,4 @@
-// Mivora Studio v4 - Core Helpers & Color/Size Engine
+// Mivora Studio v5.1 - Core Helpers, Color/Size Engine & Smart WhatsApp Messaging
 
 const SZ = ["XS", "S", "M", "L", "XL", "XXL"];
 const CH = ["WhatsApp", "Instagram", "TikTok", "Facebook", "Website"];
@@ -381,7 +381,6 @@ function cl() {
         o: [],
       };
     } else {
-      // Keep the most recent name / address / WhatsApp on file
       m[key].n = o.cust || m[key].n;
       if (o.wa) m[key].wa = o.wa;
       if (o.addr) {
@@ -415,6 +414,8 @@ function getTrackLink(code) {
   return `${window.location.origin}/track?code=${encodeURIComponent(code)}`;
 }
 
+/* ==================== SMART 1ST-TIME INVOICE → SUBSEQUENT TEXT TRACKER ==================== */
+
 const INV_SENT_KEY = "mv_inv_sent_v1";
 
 function getInvoiceSentMap() {
@@ -431,18 +432,42 @@ function isInvoiceSent(code) {
   return Boolean(getInvoiceSentMap()[code]);
 }
 
+// True only when the order still needs its 1st-time Invoice (New/Confirmed & not marked sent)
+function needsInitialInvoice(o) {
+  if (!o) return false;
+  if (o.st >= 2) return false; // Packed / Dispatched / Delivered always use clean text updates
+  return !isInvoiceSent(o.id);
+}
+
 function markInvoiceSent(code) {
   if (!code) return;
   try {
     const map = getInvoiceSentMap();
     map[code] = Date.now();
-    // Keep storage tidy (latest 500 orders)
     const keys = Object.keys(map);
     if (keys.length > 500) {
       keys.sort((a, b) => map[a] - map[b]).slice(0, keys.length - 500).forEach((k) => delete map[k]);
     }
     localStorage.setItem(INV_SENT_KEY, JSON.stringify(map));
   } catch {}
+}
+
+function buildInvoiceCaptionText(o) {
+  const brand = (sh().name || "Mivora").trim();
+  const trackUrl = getTrackLink(o.id);
+  const totalStr = fm(ot(o));
+  const bkStr = bankText();
+  const bankBlock =
+    o.pay === "Bank Transfer" && bkStr
+      ? `\n\n*Bank Transfer Details*\n${bkStr.replace(/ \| /g, "\n")}`
+      : "";
+  return (
+    `Hi ${o.cust}, thank you for your *${brand}* order!\n\n` +
+    `*Order ID:* ${o.id}\n` +
+    `*Total:* ${totalStr}${o.pay === "COD" ? " (Cash on Delivery)" : ` (${o.pay})`}` +
+    bankBlock +
+    `\n\nTrack your order:\n${trackUrl}`
+  );
 }
 
 function buildStatusWhatsAppText(o, statusIndex) {
@@ -461,12 +486,23 @@ function buildStatusWhatsAppText(o, statusIndex) {
       : "";
 
   const messages = {
+    0:
+      `*${brandUpper}*\n` +
+      `Order Received\n\n` +
+      `Hi ${o.cust},\n` +
+      `Thank you for your order with ${brand}! We have received your order details.\n\n` +
+      `*Order ID:* ${o.id}\n` +
+      `*Items:*\n${itemsLines}\n\n` +
+      `*Total:* ${payLine}${bankBlock}\n\n` +
+      `Track your order:\n${trackUrl}\n\n` +
+      `Warm regards,\n${brand}`,
+
     1:
       `*${brandUpper}*\n` +
-      `Order Confirmation\n\n` +
-      `Dear ${o.cust},\n` +
-      `Thank you for your order with ${brand}. Your order has been confirmed and is now being prepared.\n\n` +
-      `*Order Ref:* ${o.id}\n` +
+      `Order Confirmed\n\n` +
+      `Hi ${o.cust},\n` +
+      `Your ${brand} order is *Confirmed* and now being prepared.\n\n` +
+      `*Order ID:* ${o.id}\n` +
       `*Items:*\n${itemsLines}\n\n` +
       `*Total:* ${payLine}${bankBlock}\n\n` +
       `Track your order:\n${trackUrl}\n\n` +
@@ -475,18 +511,18 @@ function buildStatusWhatsAppText(o, statusIndex) {
     2:
       `*${brandUpper}*\n` +
       `Order Packed & Ready\n\n` +
-      `Dear ${o.cust},\n` +
-      `Your order *${o.id}* has been carefully packed and scheduled for handover to *${o.courier}*.\n\n` +
+      `Hi ${o.cust},\n` +
+      `Your order *${o.id}* is *Packed* and ready for courier handover (*${o.courier}*).\n\n` +
       `*Items:*\n${itemsLines}` +
-      (o.trk ? `\n*Waybill No:* ${o.trk}` : "") +
+      (o.trk ? `\n*Tracking No:* ${o.trk}` : "") +
       `\n\nTrack your order:\n${trackUrl}\n\n` +
       `Warm regards,\n${brand}`,
 
     3:
       `*${brandUpper}*\n` +
       `Order Dispatched\n\n` +
-      `Dear ${o.cust},\n` +
-      `Your order *${o.id}* is on its way via *${o.courier}*.\n\n` +
+      `Hi ${o.cust},\n` +
+      `Great news! Your order *${o.id}* has been *Dispatched* via *${o.courier}*.\n\n` +
       `*Tracking No:* ${o.trk || "Pending update"}\n` +
       (o.pay === "COD"
         ? `*Amount Due (COD):* ${totalStr}`
@@ -497,9 +533,9 @@ function buildStatusWhatsAppText(o, statusIndex) {
     4:
       `*${brandUpper}*\n` +
       `Order Delivered\n\n` +
-      `Dear ${o.cust},\n` +
-      `Your order *${o.id}* has been delivered. We hope you love your new ${brand} pieces.\n\n` +
-      `If you need any assistance with sizing or care, please reply directly to this message.\n\n` +
+      `Hi ${o.cust},\n` +
+      `Your order *${o.id}* has been *Delivered*! We hope you love your new ${brand} pieces.\n\n` +
+      `If you need any assistance with sizing or care, just reply to this message.\n\n` +
       `Thank you for choosing ${brand}.`,
   };
   return messages[statusIndex] || "";
@@ -508,7 +544,8 @@ function buildStatusWhatsAppText(o, statusIndex) {
 function buildStatusWhatsAppUrl(o, statusIndex) {
   const ph = waN(o.wa || o.phone);
   if (!ph) return "";
-  const msg = buildStatusWhatsAppText(o, statusIndex);
+  const st = statusIndex == null ? o.st : statusIndex;
+  const msg = buildStatusWhatsAppText(o, st);
   if (!msg) return "";
   return `https://wa.me/${ph}?text=${encodeURIComponent(msg)}`;
 }
@@ -560,7 +597,6 @@ async function compressImage(file, maxDim = 1400, quality = 0.82) {
           (blob) => {
             URL.revokeObjectURL(url);
             if (!blob) return resolve(file);
-            // Keep original only if it is already smaller & web-safe
             if (blob.size >= file.size && /^image\/(jpeg|png|webp)$/.test(type) && file.size < 800 * 1024) {
               return resolve(file);
             }
@@ -596,6 +632,7 @@ function lbl() {
 }
 
 function cnt() {
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   document.querySelectorAll(".kpi div:not(.sub)").forEach((el) => {
     const t = el.textContent;
     const m = t.match(/[\d,]+(\.\d+)?/);
@@ -766,7 +803,10 @@ function initPage(renderFn, afterRenderFn) {
     if (e.key === "Escape") {
       if ($("#dlg") && $("#dlg").classList.contains("on")) return closeDlg();
       if (typeof cm === "function") cm();
-      if ($("#dr")) $("#dr").classList.remove("on");
+      if ($("#dr")) {
+        if (window.MVMotion) MVMotion.toggleDrawer($("#dr"), false);
+        else $("#dr").classList.remove("on");
+      }
       if ($("#profWrap")) $("#profWrap").classList.remove("open");
     }
   });
@@ -796,7 +836,6 @@ function initPage(renderFn, afterRenderFn) {
     }
   }
 }
-
 
 // Global Password Show/Hide Eye Toggle
 const EYE_OPEN_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -836,6 +875,7 @@ function bankHtml() {
   }
   return s.bank ? `<div style="margin-top:6px;font-size:12px">Bank: ${E(s.bank)}</div>` : "";
 }
+
 /* ==================== GLOBAL FLOATING CUSTOM DROPDOWNS ==================== */
 let MV_ACTIVE_SEL = null;
 
@@ -901,7 +941,6 @@ function openSelectMenu(sel, btn) {
   btn.setAttribute("aria-expanded", "true");
   MV_ACTIVE_SEL = sel;
 
-  // Position cleanly with floating gap & viewport clamping
   portal.style.visibility = "hidden";
   portal.classList.add("on");
 
