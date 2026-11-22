@@ -168,6 +168,35 @@ window.MVMotion = (() => {
 
   window.addEventListener("resize", () => syncTabGliders(document));
 
+  // Lightweight delegated pointer spotlight for desktop KPI & lookbook cards (zero idle cost)
+  if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    let rafId = 0;
+    let lastTarget = null;
+    let lastX = 0;
+    let lastY = 0;
+    document.addEventListener(
+      "pointermove",
+      (e) => {
+        if (isReduced()) return;
+        const card = e.target && e.target.closest ? e.target.closest(".kpi, .pcard") : null;
+        if (!card) return;
+        lastTarget = card;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        if (!rafId) {
+          rafId = requestAnimationFrame(() => {
+            rafId = 0;
+            if (!lastTarget || !lastTarget.isConnected) return;
+            const r = lastTarget.getBoundingClientRect();
+            lastTarget.style.setProperty("--mx", `${(lastX - r.left).toFixed(1)}px`);
+            lastTarget.style.setProperty("--my", `${(lastY - r.top).toFixed(1)}px`);
+          });
+        }
+      },
+      { passive: true }
+    );
+  }
+
   return {
     isReduced,
     applyStaggers,

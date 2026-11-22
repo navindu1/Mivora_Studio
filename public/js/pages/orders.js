@@ -86,7 +86,7 @@ function renderOrders() {
     `<div class="oc" data-flip-id="${E(o.id)}" draggable="true" ondragstart="onCardDragStart(event,'${E(o.id)}')" ondragend="onCardDragEnd(event)" onclick="invM('${E(o.id)}')">` +
       `<div class="oc-head">` +
         `<span class="oc-id">${E(o.id)}</span>` +
-        `<span class="pill">${E(o.ch)}</span>` +
+        `<span class="meta-tag">${E(o.ch)}</span>` +
       `</div>` +
       `<div class="oc-body">` +
         `<div class="oc-cust">${E(o.cust)}</div>` +
@@ -105,7 +105,7 @@ function renderOrders() {
     const colItems = L.filter((o) => o.st === i);
     const colVal = colItems.reduce((sum, o) => sum + ot(o), 0);
     return (
-      `<div class="g col" ondragover="event.preventDefault();this.classList.add('ov')" ondragleave="this.classList.remove('ov')" ondrop="onColDrop(event,this,${i})">` +
+      `<div class="g col" data-stage="${i}" ondragover="event.preventDefault();this.classList.add('ov')" ondragleave="this.classList.remove('ov')" ondrop="onColDrop(event,this,${i})">` +
         `<h4><span>${s}</span><span class="pill">${colItems.length}</span></h4>` +
         (colVal ? `<div class="mu" style="font-size:11px;margin:-4px 4px 4px;font-weight:600">${fm(colVal)}</div>` : "") +
         (colItems.map(card).join("") || `<div class="col-empty">Drop orders here</div>`) +
@@ -123,12 +123,12 @@ function renderOrders() {
         return (
           `<tr class="${checked ? "row-sel" : ""}">` +
             `<td><input type="checkbox" aria-label="Select ${E(o.id)}" style="width:17px;height:17px;cursor:pointer" ${checked ? "checked" : ""} onchange="tgOrdSel('${E(o.id)}',this.checked)"></td>` +
-            `<td><a style="cursor:pointer;color:var(--ac);font-weight:700" onclick="invM('${E(o.id)}')">${E(o.id)}</a><div class="mu" style="font-size:11px">${o.date}</div></td>` +
+            `<td><a class="mono-code" style="cursor:pointer;color:var(--ac);font-weight:600" onclick="invM('${E(o.id)}')">${E(o.id)}</a><div class="mu" style="font-size:11px">${o.date}</div></td>` +
             `<td><b>${E(o.cust)}</b><br><small class="mu">${E(o.phone)}</small></td>` +
-            `<td><span class="pill">${E(o.ch)}</span></td>` +
+            `<td><span class="meta-tag">${E(o.ch)}</span></td>` +
             `<td class="num"><b>${fm(ot(o))}</b></td>` +
             `<td>${E(o.pay)}<br><small class="mu">${E(pay(o))}</small></td>` +
-            `<td>${E(o.courier)}<br><small class="mu">${E(o.trk) || "—"}</small></td>` +
+            `<td>${E(o.courier)}<br><small class="mu mono-code">${E(o.trk) || "—"}</small></td>` +
             `<td><select onchange="mv('${E(o.id)}',+this.value)">${ST.map((s, i) => `<option value="${i}" ${i === o.st ? "selected" : ""}>${s}</option>`).join("")}</select></td>` +
             `<td class="num">${waUrl ? `<a class="btn sm s" target="_blank" rel="noopener" href="${waUrl}">WhatsApp</a>` : `<span class="mu">—</span>`}</td>` +
           `</tr>`

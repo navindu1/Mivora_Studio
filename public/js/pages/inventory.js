@@ -215,7 +215,7 @@ function renderInventory() {
         return (
           `<tr onclick="mxM(${p.id})" style="cursor:pointer">` +
           `<td><div style="display:flex;align-items:center;gap:10px">${thumb ? `<img src="${E(thumb)}" style="width:36px;height:44px;object-fit:cover;object-position:center 15%;border-radius:8px;flex-shrink:0">` : `<span style="width:36px;height:44px;border-radius:8px;background:linear-gradient(135deg,${colHex(p.cols[0])},#2a1020);display:grid;place-items:center;color:#fff;font-family:'Pinyon Script',cursive;font-size:19px;flex-shrink:0">${E(p.name[0])}</span>`}<div><b>${E(p.name)}</b>${p.fabric ? `<div class="mu" style="font-size:11px">${E(p.fabric)}</div>` : ""}</div></div></td>` +
-          `<td><span class="mu">${E(p.sku)}</span></td>` +
+          `<td><span class="mu mono-code">${E(p.sku)}</span></td>` +
           `<td>${E(p.cat)}</td>` +
           `<td><div class="swatches" style="gap:7px;padding:0">${(p.cols || []).slice(0, 5).map((c) => `<i class="sw" style="width:13px;height:13px;background:${colHex(c)}" title="${E(fmtColor(c))}"></i>`).join("")}</div></td>` +
           `<td><small class="mu">${E(formatSizeRange(pSizes(p)))}</small>${brk.length ? `<div><span class="broken-pill">Out: ${E(brk.join(","))}</span></div>` : ""}</td>` +
@@ -279,8 +279,8 @@ function renderInventory() {
         ? S.log.slice(0, 10).map(
             (l) =>
               `<div class="log-row">` +
-              `<div><b>${E(l.p)}</b> <span class="pill" style="margin-left:5px">${E(l.k)}</span><div class="mu" style="font-size:12px;margin-top:2px">${E(l.n) || "Adjustment"}</div></div>` +
-              `<div style="text-align:right;flex-shrink:0"><span class="pill ${l.q > 0 ? "ok" : "er"}">${l.q > 0 ? "+" : ""}${l.q}</span><div class="mu" style="font-size:11px;margin-top:3px">${l.d}</div></div>` +
+              `<div><b>${E(l.p)}</b> <span class="meta-tag" style="margin-left:8px">${E(l.k)}</span><div class="mu" style="font-size:12px;margin-top:2px">${E(l.n) || "Adjustment"}</div></div>` +
+              `<div style="text-align:right;flex-shrink:0"><span class="pill ${l.q > 0 ? "ok" : "er"}">${l.q > 0 ? "+" : ""}${l.q}</span><div class="mu mono-code" style="font-size:10.5px;margin-top:3px">${l.d}</div></div>` +
               `</div>`
           ).join("")
         : `<p class="mu" style="margin:4px 0">No stock movements recorded.</p>`

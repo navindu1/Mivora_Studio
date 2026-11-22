@@ -6,7 +6,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "build": "node --check server.js config/db.js middleware/auth.js middleware/upload.js routes/pageRoutes.js routes/apiRoutes.js lib/business.js",
-    "lint": "node --check server.js config/db.js middleware/auth.js middleware/upload.js routes/pageRoutes.js routes/apiRoutes.js lib/business.js public/js/core.js public/js/modals.js public/js/pages/customers.js",
+    "lint": "node --check server.js config/db.js middleware/auth.js middleware/upload.js routes/pageRoutes.js routes/apiRoutes.js lib/business.js public/sw.js public/js/core.js public/js/modals.js public/js/motion.js public/js/pages/dashboard.js public/js/pages/inventory.js public/js/pages/orders.js public/js/pages/customers.js",
     "test": "node --test lib/business.test.js config/db.test.js"
   },
   "dependencies": {

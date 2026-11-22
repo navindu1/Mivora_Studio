@@ -2439,3 +2439,310 @@ html.nh .bulk-dock {
     left: 50%;
   }
 }
+
+/* ==================== MIVORA ATELIER v6: LUXURY EDITORIAL & HIGH-PERFORMANCE CRAFT ==================== */
+
+/* Editorial Hero Greeting */
+.gr {
+  padding: 2px 2px 4px;
+}
+.gr small.mu {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.gr h2 {
+  font: 600 clamp(28px, 3vw, 38px)/1.06 "Cormorant Garamond", serif;
+  letter-spacing: -0.005em;
+  margin-top: 4px;
+}
+
+/* Architectural KPI Cards with Subtle Champagne-Gold Hairline & Ambient Pointer Spotlight */
+.kpi {
+  position: relative;
+  overflow: hidden;
+  padding: 18px 20px;
+  isolation: isolate;
+  transition: border-color 220ms ease, box-shadow 240ms ease, transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.kpi::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 18px;
+  right: 18px;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 55%, transparent), transparent);
+  opacity: 0.45;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+.kpi::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), var(--gold-soft), transparent 72%);
+  transition: opacity 220ms ease;
+  z-index: -1;
+}
+.kpi:hover {
+  border-color: color-mix(in srgb, var(--gold) 36%, var(--gb));
+  box-shadow: var(--sh-lift), inset 0 1px 0 var(--hi);
+}
+.kpi:hover::before {
+  opacity: 0.95;
+}
+.kpi:hover::after {
+  opacity: 1;
+}
+.kpi small {
+  display: block;
+  font-size: 10.5px;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--mu);
+}
+.kpi > div:not(.sub) {
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin-top: 7px;
+  line-height: 1.12;
+  font-variant-numeric: tabular-nums;
+}
+.kpi .sub {
+  font-size: 11.5px;
+  color: var(--mu);
+  margin-top: 6px;
+  font-weight: 500;
+}
+
+/* Signature Crimson-to-Champagne Progress Bars */
+.bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--sf-1);
+}
+.bar i {
+  background: linear-gradient(90deg, var(--btn), var(--ac) 65%, var(--gold));
+  border-radius: 99px;
+}
+
+/* Quiet Editorial Metadata (Zero-Pill Discipline for Static Labels) */
+.meta-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--mu);
+  white-space: nowrap;
+}
+.meta-tag::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--gold) 70%, var(--ac));
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+/* Architectural Fulfillment Progress Ledger (Eliminates Nested Cards-in-Cards) */
+.fp-card {
+  gap: 16px;
+}
+.svg-ring {
+  width: 142px;
+  height: 142px;
+}
+.svg-ring b {
+  font-family: "Cormorant Garamond", serif;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.fp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  border-top: 1px solid var(--bd-subtle);
+  margin-top: 4px;
+}
+.fp-stat {
+  padding: 11px 12px;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--bd-subtle);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+}
+.fp-stat:nth-child(odd) {
+  border-right: 1px solid var(--bd-subtle);
+  padding-left: 2px;
+}
+.fp-stat:nth-child(even) {
+  padding-right: 2px;
+}
+.fp-stat:nth-last-child(-n + 2) {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+.fp-stat small {
+  color: var(--mu);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.fp-stat b {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Luxury Lookbook Product Cards */
+.pcard {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.pcard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 30%), var(--gold-soft), transparent 72%);
+  transition: opacity 240ms ease;
+  z-index: -1;
+}
+.pcard:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--gold) 45%, var(--gb));
+  box-shadow: var(--sh-lift), inset 0 1px 0 var(--hi);
+}
+.pcard:hover::after {
+  opacity: 1;
+}
+.pcard-media::after {
+  content: "";
+  position: absolute;
+  inset: 55% 0 0 0;
+  background: linear-gradient(to top, rgba(14, 6, 9, 0.56), transparent);
+  pointer-events: none;
+  z-index: 1;
+}
+.pcard-sku {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  z-index: 2;
+}
+.pcard-st {
+  z-index: 2;
+}
+.pcard-col-tag {
+  z-index: 2;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  background: rgba(14, 6, 9, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+/* Kanban Columns with Subtle Top Stage Accent Hairlines */
+.col {
+  position: relative;
+  overflow: hidden;
+}
+.col::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 2px;
+  border-radius: 0 0 4px 4px;
+  background: var(--gb);
+  opacity: 0.85;
+}
+.col[data-stage="0"]::before { background: var(--ac); }
+.col[data-stage="1"]::before { background: var(--gold); }
+.col[data-stage="2"]::before { background: var(--c2); }
+.col[data-stage="3"]::before { background: #7b93db; }
+.col[data-stage="4"]::before { background: var(--ok); }
+.col[data-stage="5"]::before { background: var(--er); opacity: 0.55; }
+
+.oc-id {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Dashboard Chart Legend & Tooltip Polish */
+.ch-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--mu);
+}
+.ch-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+.ch-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.ch-dot.rev { background: var(--ac); }
+.ch-dot.prof { background: var(--gold); }
+
+/* Interactive Rows Hover Polish */
+.rw {
+  padding: 10px 8px;
+  margin: 0 -8px;
+  border-radius: 11px;
+  transition: background 150ms ease;
+}
+.rw:hover {
+  background: var(--sf-1);
+}
+.rw:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 700px) {
+  .kpi {
+    padding: 14px 15px;
+  }
+  .kpi > div:not(.sub) {
+    font-size: 20px;
+  }
+  .svg-ring {
+    width: 126px;
+    height: 126px;
+  }
+  .svg-ring b {
+    font-size: 27px;
+  }
+}
