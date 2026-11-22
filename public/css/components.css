@@ -2394,3 +2394,43 @@ aside, header {
   .bulk-acts .btn { min-height: 44px; padding: 6px 8px; font-size: 12px; }
   .ord-stepper { grid-template-columns: repeat(5, minmax(76px, 1fr)); overflow-x: auto; padding: 8px 14px; }
 }
+
+/* ==================== FIX: BULK DOCK VISIBILITY & EXACT CENTERING ==================== */
+.an > .bulk-dock,
+.bulk-dock {
+  animation: none !important;
+}
+
+.bulk-dock {
+  left: calc(50% + 118px);
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-50%, 24px, 0) scale(0.96);
+  transition: opacity 220ms ease, transform 340ms var(--ease-spring), visibility 220ms ease;
+}
+
+html.nh .bulk-dock {
+  left: calc(50% + 37px);
+}
+
+.bulk-dock.on {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+
+@media (max-width: 900px) {
+  .bulk-dock,
+  html.nh .bulk-dock {
+    left: calc(50% + 34px);
+  }
+}
+
+@media (max-width: 700px) {
+  .bulk-dock,
+  html.nh .bulk-dock {
+    left: 50%;
+  }
+}
