@@ -10,7 +10,7 @@ function renderPlanner() {
   });
 
   return (
-    `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn s sm" onclick="PO--;draw()">‹</button><button class="btn s sm" onclick="PO++;draw()">›</button><button class="btn s sm" onclick="PO=0;draw()">Today</button><span class="mu">Drag to reschedule · Click any event to edit or delete</span><span style="flex:1"></span><button class="btn" onclick="evM()">+ Schedule</button></div>` +
+    `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn s sm" onclick="PO--;draw()">‹</button><button class="btn s sm" onclick="PO++;draw()">›</button><button class="btn s sm" onclick="PO=0;draw()">Today</button><span style="flex:1"></span><button class="btn" onclick="evM()">+ Schedule</button></div>` +
     `<div class="cal">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<b class="mu">${d}</b>`).join("")}${ds
       .map((d) => {
         const k = iso(d);

@@ -625,13 +625,23 @@ function draw() {
   view.className = "";
   view.innerHTML = pageRenderer();
 
+  if (window.MVMotion) {
+    MVMotion.applyStaggers(view);
+    MVMotion.observeReveals(view);
+  }
+
   if (animate) {
     void view.offsetWidth;
     view.className = "an";
   }
 
   if (typeof pageAfterRender === "function") pageAfterRender();
-  if (animate) cnt();
+  if (window.MVMotion) {
+    requestAnimationFrame(() => MVMotion.syncTabGliders(view));
+    if (animate) MVMotion.animateCounters(view);
+  } else if (animate) {
+    cnt();
+  }
   lbl();
 }
 

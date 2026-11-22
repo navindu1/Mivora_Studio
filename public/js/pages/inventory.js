@@ -33,7 +33,8 @@ function clearInvFilters() {
 function pickCardColor(e, id, color) {
   e.stopPropagation();
   CARD_VIEW[id] = { color, idx: 0 };
-  draw();
+  if (window.MVMotion) MVMotion.transition(() => draw());
+  else draw();
 }
 
 function slideCardPhoto(e, id, dir) {
@@ -52,7 +53,8 @@ function slideCardPhoto(e, id, dir) {
   const colorList = pColorImgs(p, next.color);
   const subIdx = Math.max(0, colorList.indexOf(next.url));
   CARD_VIEW[id] = { color: next.color, idx: subIdx };
-  draw();
+  if (window.MVMotion) MVMotion.transition(() => draw());
+  else draw();
 }
 
 function renderInventory() {

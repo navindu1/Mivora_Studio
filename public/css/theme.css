@@ -149,3 +149,12 @@ body::before {
 :root[data-wp="warm"] ::-webkit-scrollbar-thumb { background: rgba(106, 4, 15, 0.2); }
 :root[data-wp="warm"] ::-webkit-scrollbar-thumb:hover { background: rgba(106, 4, 15, 0.38); }
 ::-webkit-scrollbar-button { display: none; }
+
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 143, 155, 0.28) transparent; }
+:root[data-wp="warm"] * { scrollbar-color: rgba(106, 4, 15, 0.24) transparent; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 143, 155, 0.24); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 143, 155, 0.45); }
+:root[data-wp="warm"] ::-webkit-scrollbar-thumb { background: rgba(106, 4, 15, 0.22); }
+::-webkit-scrollbar-button { display: none; }

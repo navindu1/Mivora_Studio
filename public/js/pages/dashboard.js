@@ -30,7 +30,13 @@ function renderDashboard() {
     `<div class="g card fp-card">` +
       `<h3>Fulfillment Progress <a href="/orders" class="mu" style="font-size:12px;text-decoration:none;font-weight:600">Orders →</a></h3>` +
       `<div class="fp-center">` +
-        `<div class="ring" style="background:conic-gradient(var(--btn) ${pc * 3.6}deg,var(--in) 0)"><b>${pc}%</b></div>` +
+        `<div class="svg-ring">` +
+          `<svg viewBox="0 0 120 120" aria-label="Fulfillment progress ${pc}%">` +
+            `<circle cx="60" cy="60" r="50" fill="none" stroke="var(--sf-2)" stroke-width="10"/>` +
+            `<circle class="mv-draw" cx="60" cy="60" r="50" fill="none" stroke="var(--ac)" stroke-width="10" stroke-linecap="round" pathLength="100" transform="rotate(-90 60 60)" style="--dash-to:${Math.max(0, 100 - pc)}"/>` +
+          `</svg>` +
+          `<b>${pc}%</b>` +
+        `</div>` +
         `<p class="mu" style="text-align:center;margin:2px 0 0;font-size:12.5px">${ok} / ${ta} fulfilled</p>` +
       `</div>` +
       `<div class="fp-grid">` +

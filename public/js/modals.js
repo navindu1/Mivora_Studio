@@ -1594,7 +1594,14 @@ function downloadBulkLabels(codes) {
 
 function switchDocTab(id, tab) {
   DOC_TAB = tab;
-  invM(id);
+  if (window.MVMotion) {
+    MVMotion.transition(() => {
+      invM(id);
+      requestAnimationFrame(() => MVMotion.syncTabGliders($("#m")));
+    });
+  } else {
+    invM(id);
+  }
 }
 
 function invM(id) {
@@ -1614,6 +1621,14 @@ function invM(id) {
     `\n\nTrack your order:\n${trackUrl}`;
   const statusWa = buildStatusWhatsAppUrl(o, o.st);
   const isInv = DOC_TAB !== "lbl";
+  const stepperHtml = o.st < 5
+  ? `<div class="ord-stepper">` +
+      ST.slice(0, 5).map((label, idx) => {
+        const cls = idx < o.st ? "done" : idx === o.st ? "now" : "";
+        return `<button type="button" class="ord-st-btn ${cls}" onclick="mv('${E(o.id)}',${idx}).then(()=>invM('${E(o.id)}'))">${idx < o.st ? "✓ " : ""}${label}</button>`;
+      }).join("") +
+    `</div>`
+  : "";
 
   M(
     `<div class="g mb ord-modal">` +
@@ -1626,8 +1641,8 @@ function invM(id) {
         `</div>` +
         `<button type="button" class="btn sm s" onclick="cm();draw()">Close ✕</button>` +
       `</div>` +
-
-      `<div class="ord-split">` +
+    stepperHtml +
+    `<div class="ord-split">` +
         `<div class="ord-side">` +
           `<label>Order Status<select onchange="mv('${o.id}',+this.value).then(()=>invM('${o.id}'))">${ST.map((s, i) => `<option value="${i}" ${i === o.st ? "selected" : ""}>${s}</option>`).join("")}</select></label>` +
           `<label>Courier Service<select onchange="patchOrder('${o.id}',{courier:this.value},true)">${["Pronto", "Domex", "Koombiyo", "PromptX", "Other"].map((c) => `<option ${c === o.courier ? "selected" : ""}>${c}</option>`).join("")}</select></label>` +
@@ -1703,13 +1718,13 @@ function drw(ph) {
   const c = cl().find((x) => x.ph === ph);
   if (!c) return;
   $("#dr").innerHTML =
-    `<button type="button" class="btn s sm" onclick="$('#dr').classList.remove('on')">Close ✕</button>` +
+    `<button type="button" class="btn s sm" onclick="MVMotion.toggleDrawer($('#dr'), false)">Close ✕</button>` +
     `<h2>${E(c.n)}</h2><div class="mu">${c.ph} · ${E(c.city)}</div>` +
     `<p>${c.vip ? '<span class="pill ok">VIP / Repeat</span> ' : ""}${c.risk ? '<span class="pill er">High Return Risk</span>' : ""}</p>` +
     `<h3>Order history</h3>` +
     c.o.map((o) => `<div style="padding:6px 0;border-bottom:1px solid var(--gb);cursor:pointer" onclick="invM('${o.id}')">${o.id} · ${o.date} · <b>${fm(ot(o))}</b> <span class="pill">${ST[o.st]}</span></div>`).join("") +
     `<h3>Notes</h3><textarea rows="4" onchange="saveNote('${c.ph}',this.value)">${E(S.notes[c.ph] || "")}</textarea>`;
-  $("#dr").classList.add("on");
+  MVMotion.toggleDrawer($("#dr"), true);
 }
 
 async function saveNote(phone, note) {
@@ -1798,34 +1813,7 @@ function bf() {
   syncSelects();
 }
 
-async function addB() {
-  const p = pr(+v("b2"));
-  const sizes = {};
-  pSizes(p).forEach((s) => {
-    const el = document.getElementById("bs_" + encodeURIComponent(s));
-    const n = el ? Number(el.value) || 0 : 0;
-    if (n > 0) sizes[s] = n;
-  });
-  try {
-    await apiCall("/api/batches", {
-      method: "POST",
-      body: JSON.stringify({
-        supplier_id: +v("b1"),
-        product_id: +v("b2"),
-        color: v("b3"),
-        sizes,
-        cost: Number(v("b4")) || 0,
-        adv: Number(v("b5")) || 0,
-        eta: v("b6"),
-      }),
-    });
-    cm();
-    toast("Batch created", "ok");
-    await refreshData();
-  } catch (err) {
-    showAlert(err.message, { title: "Batch Error", type: "er" });
-  }
-}
+
 
 async function bst(dbId, val) {
   const b = S.B.find((x) => x.dbId === dbId);

@@ -2283,3 +2283,114 @@ aside, header {
     gap: 10px;
   }
 }
+
+/* ==================== ORDERS v5: TACTILE KANBAN & FLOATING BULK DOCK ==================== */
+.oc.is-dragging {
+  opacity: 0.72;
+  transform: rotate(1.5deg) scale(1.03);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.42);
+  border-color: var(--ac);
+}
+.col.ov {
+  outline: 2px dashed var(--ac);
+  outline-offset: -3px;
+  background: color-mix(in srgb, var(--ac) 10%, var(--sf-card));
+}
+.col-empty {
+  padding: 24px 12px;
+  text-align: center;
+  border-radius: 12px;
+  border: 1px dashed var(--bd-subtle);
+  color: var(--mu);
+  font-size: 11.5px;
+  margin-top: 4px;
+}
+.inv-tbl tr.row-sel {
+  background: color-mix(in srgb, var(--ac) 11%, transparent);
+}
+
+/* Floating Liquid Glass Bulk Action Dock (Chrome Layer: uses backdrop-filter) */
+.bulk-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 42;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px 10px 18px;
+  border-radius: 99px;
+  background: var(--sf-chrome);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid color-mix(in srgb, var(--ac) 42%, var(--gb));
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 var(--hi);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-50%, 28px, 0) scale(0.95);
+  transition: opacity 240ms ease, transform 360ms var(--ease-spring);
+  max-width: calc(100vw - 24px);
+}
+.bulk-dock.on {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+.bulk-count { font-size: 12.5px; color: var(--mu); white-space: nowrap; }
+.bulk-count b { color: var(--tx); }
+.bulk-acts { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+/* Order Studio Modal Interactive Live Stepper */
+.ord-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--bd-subtle);
+  background: var(--sf-1);
+  flex-shrink: 0;
+}
+.ord-st-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--bd-subtle);
+  background: transparent;
+  color: var(--mu);
+  font: 600 11.5px/1 inherit;
+  cursor: pointer;
+  transition: background 180ms ease, color 180ms ease, border-color 180ms ease, transform 180ms var(--ease-spring);
+}
+.ord-st-btn:hover { border-color: var(--gb); color: var(--tx); }
+.ord-st-btn.done {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  border-color: color-mix(in srgb, var(--ok) 32%, transparent);
+  color: var(--ok);
+}
+.ord-st-btn.now {
+  background: var(--btn);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(106, 4, 15, 0.32);
+}
+
+/* iPhone 15 Safe-Area Clearance: sits 16px above #bn (34px inset + 58px nav = 92px -> dock bottom 108px) */
+@media (max-width: 700px) {
+  .oc-foot .mv-sel-btn { min-height: 44px; }
+  .bulk-dock {
+    bottom: calc(74px + max(10px, env(safe-area-inset-bottom, 0px)));
+    border-radius: 20px;
+    padding: 10px 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: calc(100vw - 24px);
+  }
+  .bulk-acts { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
+  .bulk-acts .btn { min-height: 44px; padding: 6px 8px; font-size: 12px; }
+  .ord-stepper { grid-template-columns: repeat(5, minmax(76px, 1fr)); overflow-x: auto; padding: 8px 14px; }
+}
