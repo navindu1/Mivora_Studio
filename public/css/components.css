@@ -1797,3 +1797,379 @@ input:focus, select:focus, textarea:focus {
     grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   }
 }
+
+/* ==================== iPHONE BULLETPROOF DIRECT-TAP FILE INPUT ==================== */
+.btn-file, .cw-drop, .cw-add-mini {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.sr-file {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  opacity: 0 !important;
+  cursor: pointer !important;
+  font-size: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  z-index: 2;
+}
+
+/* ==================== UNIFIED COLORWAY & MEDIA CARDS (NO DOUBLE LINES / PILLS) ==================== */
+.cw-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 12px;
+  min-height: 42px;
+  border-radius: 13px;
+  background: var(--sf-1);
+  border: 1px solid var(--bd-subtle);
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+.cw-search:focus-within {
+  border-color: var(--ac);
+  background: var(--sf-2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ac) 15%, transparent);
+}
+.cw-search-ico {
+  color: var(--mu);
+  flex-shrink: 0;
+}
+.cw-clear-btn {
+  border: 0;
+  background: transparent;
+  color: var(--mu);
+  font: 600 11.5px/1 inherit;
+  padding: 5px 7px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+.cw-clear-btn:hover {
+  color: var(--er);
+  background: color-mix(in srgb, var(--er) 12%, transparent);
+}
+
+.cw-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.cw-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 15px;
+  background: var(--sf-1);
+  border: 1px solid var(--bd-subtle);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.cw-card:hover {
+  border-color: var(--gb);
+  background: color-mix(in srgb, var(--sf-2) 60%, var(--sf-1));
+}
+.cw-card-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cw-card-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cw-card-name b {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cw-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+:root[data-wp="warm"] .cw-dot {
+  border-color: rgba(58, 10, 16, 0.22);
+}
+.cw-card-rm {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mu);
+  font-size: 16px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s;
+}
+.cw-card-rm:hover {
+  background: color-mix(in srgb, var(--er) 14%, transparent);
+  color: var(--er);
+}
+
+/* Soft Editorial Dropzone Tile inside each Colorway Card */
+.cw-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 62px;
+  border-radius: 11px;
+  border: 1px dashed var(--gb);
+  background: color-mix(in srgb, var(--bg) 45%, transparent);
+  color: var(--mu);
+  font-size: 12px;
+  font-weight: 600;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+.cw-drop:hover {
+  border-color: var(--ac);
+  color: var(--tx);
+  background: color-mix(in srgb, var(--ac) 8%, transparent);
+}
+
+.cw-thumbs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.cw-th {
+  position: relative;
+  width: 50px;
+  height: 62px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--bd-subtle);
+}
+.cw-th img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.cw-th button {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(12, 6, 8, 0.78);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.cw-add-mini {
+  width: 50px;
+  height: 62px;
+  border-radius: 10px;
+  border: 1px dashed var(--gb);
+  background: color-mix(in srgb, var(--bg) 40%, transparent);
+  color: var(--mu);
+  font-size: 20px;
+  font-weight: 500;
+  display: grid;
+  place-items: center;
+  transition: border-color 0.16s, color 0.16s, background 0.16s;
+}
+.cw-add-mini:hover {
+  border-color: var(--ac);
+  color: var(--ac);
+  background: color-mix(in srgb, var(--ac) 8%, transparent);
+}
+.cw-empty {
+  padding: 20px 14px;
+  text-align: center;
+  border-radius: 14px;
+  border: 1px dashed var(--bd-subtle);
+  color: var(--mu);
+  font-size: 12.5px;
+}
+
+@media (max-width: 520px) {
+  .cw-grid { grid-template-columns: 1fr; }
+}
+
+/* ==================== GLOBAL EXECUTIVE UI POLISH (ALL PAGES) ==================== */
+
+/* Calm, Refined Glass Cards — No distracting jump on static dashboard/finance panels */
+.card {
+  padding: 20px;
+  border-radius: 18px;
+  border-color: var(--bd-subtle);
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
+}
+.card:hover {
+  transform: none;
+  border-color: var(--gb);
+}
+.card h3 {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-bottom: 14px;
+}
+
+/* Refined KPI Cards */
+.kpi {
+  padding: 18px 20px;
+}
+.kpi small {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--mu);
+}
+.kpi > div:not(.sub) {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin-top: 6px;
+  line-height: 1.15;
+}
+
+/* Tactile Luxury Buttons */
+.btn {
+  border-radius: 11px;
+  padding: 9px 15px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  box-shadow: 0 2px 10px rgba(106, 4, 15, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.btn:hover {
+  filter: brightness(1.09);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(106, 4, 15, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.btn:active {
+  transform: translateY(0);
+}
+.btn.s {
+  background: var(--sf-1);
+  border: 1px solid var(--bd-subtle);
+  box-shadow: none;
+}
+.btn.s:hover {
+  background: var(--sf-2);
+  border-color: var(--gb);
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none !important;
+  filter: none !important;
+}
+
+/* Softer, Quieter Pill Badges & Tag Pills (Removes loud pink borders everywhere) */
+.pill {
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  background: var(--sf-2);
+  border: 1px solid var(--bd-subtle);
+}
+.pill.ok {
+  background: color-mix(in srgb, var(--ok) 13%, transparent);
+  border-color: color-mix(in srgb, var(--ok) 26%, transparent);
+}
+.pill.wn {
+  background: color-mix(in srgb, var(--c2) 14%, transparent);
+  border-color: color-mix(in srgb, var(--c2) 28%, transparent);
+}
+.pill.er {
+  background: color-mix(in srgb, var(--er) 13%, transparent);
+  border-color: color-mix(in srgb, var(--er) 26%, transparent);
+}
+
+.tag-box {
+  border-radius: 13px;
+  background: var(--sf-1);
+  border: 1px solid var(--bd-subtle);
+  padding: 6px 9px;
+  min-height: 42px;
+}
+.tag-pill {
+  background: var(--sf-2);
+  border: 1px solid var(--bd-subtle);
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.tag-mini-btn {
+  background: var(--sf-1);
+  border: 1px solid var(--bd-subtle);
+  padding: 4px 9px;
+}
+
+/* Deeper Executive Modal Backdrop */
+.mdl {
+  background: rgba(10, 4, 6, 0.66);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.mb {
+  border-radius: 22px;
+  border-color: var(--gb);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--hi);
+}
+:root[data-wp="warm"] .mb {
+  background: rgba(252, 248, 242, 0.96);
+  box-shadow: 0 24px 60px rgba(58, 10, 16, 0.2), inset 0 1px 0 #fff;
+}
+
+/* Cleaner Tabs & Kanban Columns */
+.tabs {
+  background: var(--sf-1);
+  border: 1px solid var(--bd-subtle);
+  border-radius: 11px;
+  padding: 3px;
+}
+.tabs span.on {
+  box-shadow: 0 2px 8px rgba(106, 4, 15, 0.28);
+}
+.col {
+  border-radius: 16px;
+  border-color: var(--bd-subtle);
+}
+.oc {
+  background: var(--sf-1);
+  border-color: var(--bd-subtle);
+  border-radius: 13px;
+  padding: 12px;
+}
+.oc:hover {
+  border-color: var(--gb);
+  background: var(--sf-2);
+}
+
+/* Cleaner Topbar & Sidebar Hairlines */
+aside, header {
+  border-radius: 18px;
+  border-color: var(--bd-subtle);
+}

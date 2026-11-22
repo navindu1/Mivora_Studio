@@ -385,34 +385,62 @@ function refreshAddProdUI() {
   const qw = $("#addQtyWrap");
   if (!cw) return;
 
-  if ($("#addColCount")) $("#addColCount").textContent = `${TAG_STATE.addCols.length} color(s)`;
-  cw.innerHTML = renderColorTagPicker("addCols", "addCol", "add");
-  sw.innerHTML = renderSizeTagPicker("addSizes", "addSz", "add");
+  if ($("#addColCount")) $("#addColCount").textContent = `${TAG_STATE.addCols.length} color${TAG_STATE.addCols.length === 1 ? "" : "s"}`;
+
+  // Clean single-line search bar to add colorways (no redundant duplicate pills)
+  cw.innerHTML =
+    `<div class="tag-field" style="margin-bottom:0">` +
+      `<div class="cw-search">` +
+        `<svg class="cw-search-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>` +
+        `<input class="tag-input" id="addCol_inp" placeholder="Add colorway (e.g. Wine, Sage, Mocha)…" autocomplete="off" ` +
+          `oninput="showColorSug('addCols','addCol',this.value,'add')" ` +
+          `onfocus="showColorSug('addCols','addCol',this.value,'add')" ` +
+          `onkeydown="handleColorTagKey(event,'addCols','addCol','add')">` +
+        (TAG_STATE.addCols.length ? `<button type="button" class="cw-clear-btn" onclick="clearColorTags('addCols','addCol','add')">Clear</button>` : "") +
+      `</div>` +
+      `<div class="tag-sug" id="addCol_sug"></div>` +
+    `</div>`;
+
+  // Unified 2-column Colorway & Media Cards (replaces cluttered stacked rows)
+  const camSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.2"/><path d="M8.5 5 10 3h4l1.5 2"/></svg>`;
 
   pw.innerHTML = TAG_STATE.addCols.length
-    ? `<div class="tag-head-lbl" style="margin-top:4px">Photos by Colorway</div><div class="cphoto-list">` +
-        TAG_STATE.addCols.map((c, idx) => {
+    ? `<div class="cw-grid">` +
+        TAG_STATE.addCols.map((c) => {
           const arr = TAG_STATE.addPhotos[c] || [];
+          const hasPhotos = arr.length > 0;
           return (
-            `<div class="cphoto-row">` +
-              `<span class="tag-pill" style="margin:0"><i class="sw-dot" style="background:${colHex(c)}"></i>${E(fmtColor(c))}</span>` +
-              `<div class="cphoto-thumbs">` +
-                (arr.length
-                  ? arr.map((it, pIdx) => `<div class="cphoto-th"><img src="${it.preview}"><button type="button" data-c="${E(c)}" onclick="rmQueuedAddPhoto(this.dataset.c,${pIdx})">×</button></div>`).join("")
-                  : `<small class="mu" style="font-size:11.5px">No photos</small>`) +
+            `<div class="cw-card">` +
+              `<div class="cw-card-hd">` +
+                `<span class="cw-card-name"><i class="cw-dot" style="background:${colHex(c)}"></i><b>${E(fmtColor(c))}</b></span>` +
+                `<button type="button" class="cw-card-rm" title="Remove ${E(fmtColor(c))}" data-c="${E(c)}" onclick="rmColorTag('addCols',this.dataset.c,'addCol','add')">×</button>` +
               `</div>` +
-              `<input type="file" accept="image/*" multiple id="ap_${idx}" style="display:none" data-c="${E(c)}" onchange="queueAddPhotos(this.dataset.c,this)">` +
-              `<button type="button" class="btn sm s" onclick="$('#ap_${idx}').click()">+ Photo</button>` +
+              (hasPhotos
+                ? `<div class="cw-thumbs">` +
+                    arr.map((it, pIdx) =>
+                      `<div class="cw-th"><img src="${it.preview}" alt="${E(fmtColor(c))}"><button type="button" data-c="${E(c)}" onclick="rmQueuedAddPhoto(this.dataset.c,${pIdx})">×</button></div>`
+                    ).join("") +
+                    `<label class="cw-add-mini" title="Add more photos">` +
+                      `<input type="file" accept="image/*" multiple class="sr-file" data-c="${E(c)}" onchange="queueAddPhotos(this.dataset.c,this)">` +
+                      `<span>+</span>` +
+                    `</label>` +
+                  `</div>`
+                : `<label class="cw-drop">` +
+                    `<input type="file" accept="image/*" multiple class="sr-file" data-c="${E(c)}" onchange="queueAddPhotos(this.dataset.c,this)">` +
+                    `${camSvg}<span>Add photo</span>` +
+                  `</label>`) +
             `</div>`
           );
         }).join("") +
       `</div>`
-    : `<p class="mu" style="font-size:12px;margin:4px 0">Add a colorway above to attach photos.</p>`;
+    : `<div class="cw-empty">Type a color above to add swatches &amp; photos.</div>`;
+
+  sw.innerHTML = renderSizeTagPicker("addSizes", "addSz", "add");
 
   qw.innerHTML = TAG_STATE.addSizes.length
     ? `<div class="ss-wrap">` +
         `<div class="ss-head">` +
-          `<span class="ss-head-l">Starting Stock per Size (each color)</span>` +
+          `<span class="ss-head-l">Opening Stock per Size</span>` +
           `<div class="ss-bulk">` +
             `<input id="addFillVal" class="num-clean" type="number" min="0" value="3" aria-label="Bulk stock amount">` +
             `<button type="button" class="tag-mini-btn" onclick="applyAddStockAll()">Set All</button>` +
@@ -436,16 +464,22 @@ function refreshAddProdUI() {
   updAddSummary();
 }
 
-function queueAddPhotos(color, input) {
+async function queueAddPhotos(color, input) {
   const files = [...(input.files || [])];
-  input.value = "";
   if (!files.length) return;
-  if (!TAG_STATE.addPhotos[color]) TAG_STATE.addPhotos[color] = [];
-  files.forEach((file) => {
-    TAG_STATE.addPhotos[color].push({ file, preview: URL.createObjectURL(file) });
-  });
+  try {
+    toast(files.length > 1 ? `Optimizing ${files.length} photos…` : "Optimizing photo…", "ok");
+    if (!TAG_STATE.addPhotos[color]) TAG_STATE.addPhotos[color] = [];
+    for (const rawFile of files) {
+      const optimized = await compressImage(rawFile);
+      TAG_STATE.addPhotos[color].push({ file: optimized, preview: URL.createObjectURL(optimized) });
+    }
+  } finally {
+    try { input.value = ""; } catch {}
+  }
   refreshAddProdUI();
 }
+
 
 function rmQueuedAddPhoto(color, idx) {
   if (!TAG_STATE.addPhotos[color]) return;
@@ -691,8 +725,10 @@ function renderMxModal(p) {
           `</div>` +
 
           `<div style="display:flex;gap:6px;flex-wrap:wrap">` +
-            `<input type="file" id="mxPhotoInp" accept="image/*" multiple style="display:none" onchange="uploadMxPhotos(${p.id},this)">` +
-            `<button type="button" class="btn sm" style="flex:1" onclick="$('#mxPhotoInp').click()">+ Photo (${E(fmtColor(activeColor))})</button>` +
+            `<label class="btn sm btn-file" style="flex:1">` +
+              `<input type="file" accept="image/*" multiple class="sr-file" onchange="uploadMxPhotos(${p.id},this)">` +
+              `+ Photo (${E(fmtColor(activeColor))})` +
+            `</label>` +
             (activeUrl && cImgs.includes(activeUrl)
               ? `<button type="button" class="btn sm s er" data-u="${E(activeUrl)}" onclick="delMxPhoto(${p.id},this.dataset.u)">Remove</button>`
               : "") +
@@ -893,15 +929,15 @@ function mxSlide(id, dir) {
 
 async function uploadMxPhotos(id, input) {
   const files = [...(input.files || [])];
-  input.value = "";
   if (!files.length) return;
   const color = TAG_STATE.mxColor;
   try {
-    toast("Uploading photo…", "ok");
-    for (const file of files) {
+    toast(files.length > 1 ? `Optimizing & uploading ${files.length} photos…` : "Optimizing & uploading…", "ok");
+    for (const rawFile of files) {
+      const optimized = await compressImage(rawFile);
       const fd = new FormData();
       fd.append("color", color);
-      fd.append("image", file);
+      fd.append("image", optimized);
       await apiCall(`/api/products/${id}/photos`, { method: "POST", body: fd });
     }
     toast("Photo added", "ok");
@@ -909,6 +945,8 @@ async function uploadMxPhotos(id, input) {
     mxM(id, color, TAG_STATE.mxTab);
   } catch (err) {
     showAlert(err.message, { title: "Upload Failed", type: "er" });
+  } finally {
+    try { input.value = ""; } catch {}
   }
 }
 

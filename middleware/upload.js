@@ -14,10 +14,10 @@ const supabase =
 
 const uploadProductImage = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 4 * 1024 * 1024 }, // 4MB (safe under Vercel 4.5MB limit)
+  limits: { fileSize: 4 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    const ok = /^image\/(jpeg|jpg|png|webp|gif)$/i.test(file.mimetype);
-    cb(ok ? null : new Error("Only JPG, PNG, WebP, or GIF images are allowed"), ok);
+    const ok = /^image\/(jpeg|jpg|png|webp|gif|heic|heif)$/i.test(file.mimetype);
+    cb(ok ? null : new Error("Only image files (JPG, PNG, WebP, HEIC) are allowed"), ok);
   },
 });
 

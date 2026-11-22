@@ -437,6 +437,64 @@ function downloadFile(filename, content, mimeType) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Auto scale-down & compress any large PC/iPhone photo before uploading (e.g. 12MB -> ~180KB)
+async function compressImage(file, maxDim = 1400, quality = 0.82) {
+  if (!file) return file;
+  const type = String(file.type || "").toLowerCase();
+  if (type === "image/gif" && file.size < 2 * 1024 * 1024) return file;
+
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (!w || !h) {
+          URL.revokeObjectURL(url);
+          return resolve(file);
+        }
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(url);
+            if (!blob) return resolve(file);
+            // Keep original only if it is already smaller & web-safe
+            if (blob.size >= file.size && /^image\/(jpeg|png|webp)$/.test(type) && file.size < 800 * 1024) {
+              return resolve(file);
+            }
+            const baseName = (file.name || "mivora-photo").replace(/\.[^.]+$/, "");
+            resolve(new File([blob], `${baseName}.jpg`, { type: "image/jpeg", lastModified: Date.now() }));
+          },
+          "image/jpeg",
+          quality
+        );
+      } catch {
+        URL.revokeObjectURL(url);
+        resolve(file);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}
+
 const qv = () => ($("#q") ? $("#q").value.trim().toLowerCase() : "");
 const kpi = (l, val, c = "", sub = "") =>
   `<div class="g card kpi"><small>${l}</small><div class="${c}">${val}</div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
