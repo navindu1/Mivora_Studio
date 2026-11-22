@@ -1602,7 +1602,16 @@ function invM(id) {
   if (!o) return;
   const ph = waN(o.wa || o.phone);
   const bkStr = bankText();
-  const tx = `Hi ${o.cust}, your ${sh().name} order ${o.id}: ${o.items.map((i) => `${i.q}× ${i.name || pr(i.p).name} (${i.s}/${i.c})`).join(", ")}. Delivery ${fm(o.ship || 0)}. Total ${fm(ot(o))}${o.pay === "COD" ? " (cash on delivery)" : o.pay === "Bank Transfer" && bkStr ? "\n\nBank Transfer Details:\n" + bkStr.replace(/ \| /g, "\n") : ""}.${o.trk ? "\nTracking: " + o.courier + " " + o.trk : ""}\nThank you!`;
+  const trackUrl = `${window.location.origin}/track?code=${encodeURIComponent(o.id)}`;
+  const tx =
+    `Hi ${o.cust}, thank you for your ${sh().name} order!\n\n` +
+    `Order ID: *${o.id}*\n` +
+    `Items: ${o.items.map((i) => `${i.q}× ${i.name || pr(i.p).name} (${i.s}/${i.c})`).join(", ")}\n` +
+    `Delivery: ${fm(o.ship || 0)}\n` +
+    `Total: *${fm(ot(o))}*${o.pay === "COD" ? " (Cash on Delivery)" : ""}` +
+    (o.pay === "Bank Transfer" && bkStr ? `\n\nBank Transfer Details:\n${bkStr.replace(/ \| /g, "\n")}` : "") +
+    (o.trk ? `\nCourier: ${o.courier} (${o.trk})` : "") +
+    `\n\nTrack your order:\n${trackUrl}`;
   const statusWa = buildStatusWhatsAppUrl(o, o.st);
   const isInv = DOC_TAB !== "lbl";
 

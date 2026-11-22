@@ -408,16 +408,22 @@ function waN(x) {
   return d.length >= 11 ? d : "";
 }
 
+function getTrackLink(code) {
+  return `${window.location.origin}/track?code=${encodeURIComponent(code)}`;
+}
+
 function buildStatusWhatsAppUrl(o, statusIndex) {
   const ph = waN(o.wa || o.phone);
   if (!ph) return "";
   const brand = sh().name || "Mivora";
   const itemText = o.items.map((i) => `${i.q}× ${i.name || pr(i.p).name} (${i.s}/${i.c})`).join(", ");
+  const trackUrl = getTrackLink(o.id);
+
   const messages = {
-    1: `Hi ${o.cust}, your ${brand} order ${o.id} (${itemText}) is *Confirmed*! Total: ${fm(ot(o))}. We'll pack it shortly.`,
-    2: `Hi ${o.cust}, your ${brand} order ${o.id} is *Packed* and ready for courier handover (${o.courier}${o.trk ? " · " + o.trk : ""}).`,
-    3: `Hi ${o.cust}, great news! Your ${brand} order ${o.id} has been *Dispatched* via *${o.courier}*.\nTracking No: *${o.trk || "Pending"}*\n${o.pay === "COD" ? `COD Amount: ${fm(ot(o))}` : "Prepaid"}. Thank you for wearing your aura!`,
-    4: `Hi ${o.cust}, your ${brand} order ${o.id} has been *Delivered*! We hope you love your pieces. Let us know your feedback!`,
+    1: `Hi ${o.cust}, your ${brand} order is *Confirmed*!\n\nOrder ID: *${o.id}*\nItems: ${itemText}\nTotal: *${fm(ot(o))}*\n\nTrack your order:\n${trackUrl}`,
+    2: `Hi ${o.cust}, your ${brand} order is *Packed* and ready for courier handover (${o.courier}${o.trk ? " · " + o.trk : ""}).\n\nOrder ID: *${o.id}*\nTrack your order:\n${trackUrl}`,
+    3: `Hi ${o.cust}, great news! Your ${brand} order has been *Dispatched* via *${o.courier}*.\n\nOrder ID: *${o.id}*\nTracking No: *${o.trk || "Pending"}*\n${o.pay === "COD" ? `COD Amount: *${fm(ot(o))}*` : "Payment: *Prepaid*"}\n\nTrack your order:\n${trackUrl}`,
+    4: `Hi ${o.cust}, your ${brand} order *${o.id}* has been *Delivered*! We hope you love your pieces. Thank you for choosing ${brand}!`,
   };
   const msg = messages[statusIndex];
   if (!msg) return "";
