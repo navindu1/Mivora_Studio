@@ -265,8 +265,7 @@ function renderOrders() {
     `<div class="bulk-dock${SEL_ORD.size ? " on" : ""}" role="region" aria-label="Bulk order actions" aria-live="polite">` +
       `<span class="bulk-count"><b>${SEL_ORD.size}</b> selected · ${Math.ceil(SEL_ORD.size / 2)} A4</span>` +
       `<div class="bulk-acts">` +
-        `<button type="button" class="btn sm" onclick="printBulkLabels([...SEL_ORD])">Print Labels (2/A4)</button>` +
-        `<button type="button" class="btn sm s" onclick="downloadBulkLabels([...SEL_ORD])">Save Labels</button>` +
+        `<button type="button" class="btn sm" onclick="printBulkLabels([...SEL_ORD])">Print / Save Labels (2/A4)</button>` +
         `<button type="button" class="btn sm s" onclick="exportCourierCsv([...SEL_ORD])">Courier CSV</button>` +
         `<button type="button" class="btn sm s" onclick="clearOrdSelection()" aria-label="Clear selection">✕</button>` +
       `</div>` +

@@ -859,11 +859,12 @@ tr:last-child td { border: 0; }
 .oc-badges { display: inline-flex; align-items: center; gap: 5px; }
 .inv-done-tag {
   font-size: 10px;
-  font-weight: 700;
-  color: var(--ok);
+  font-weight: 600;
+  color: var(--mu);
   padding: 2px 6px;
   border-radius: 99px;
-  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  background: var(--sf-2);
+  border: 1px solid var(--bd-subtle);
 }
 
 .oc-trk-strip {
@@ -918,14 +919,14 @@ tr:last-child td { border: 0; }
   color: #fff;
 }
 .oc-notify-btn.is-wa {
-  background: color-mix(in srgb, var(--ok) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--ok) 34%, transparent);
-  color: var(--ok);
+  background: var(--sf-2);
+  border: 1px solid var(--bd-subtle);
+  color: var(--tx);
 }
 .oc-notify-btn.is-wa:hover {
-  background: var(--ok);
+  background: var(--btn);
   border-color: transparent;
-  color: #0d1c13;
+  color: #fff;
 }
 .oc-notify-btn.is-compact { padding: 6px 8px; font-size: 11px; }
 
@@ -1195,30 +1196,81 @@ html.nh .bulk-dock { left: calc(50% + 37px); }
 .paper-sheet.is-lbl { justify-content: center; align-items: center; }
 
 .inv-send-card {
-  padding: 11px 12px;
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--ac) 11%, var(--in));
-  border: 1px solid color-mix(in srgb, var(--ac) 28%, var(--gb));
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: var(--sf-1);
+  border: 1px solid var(--bd-subtle);
   display: flex;
   flex-direction: column;
+  gap: 9px;
+}
+.inv-send-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--tx);
 }
-.inv-send-card.is-sent {
-  background: color-mix(in srgb, var(--ok) 9%, var(--in));
-  border-color: color-mix(in srgb, var(--ok) 28%, var(--gb));
+.inv-sent-lbl {
+  color: var(--mu);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
-.inv-send-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; font-weight: 600; }
 .inv-send-hint { font-size: 11px; color: var(--mu); line-height: 1.4; }
 .inv-mark-btn {
   border: 0;
   background: transparent;
   color: var(--mu);
   font: 600 11px/1 inherit;
-  text-decoration: underline;
   cursor: pointer;
   padding: 2px 4px;
+  transition: color 0.16s ease;
 }
-.inv-mark-btn:hover { color: var(--tx); }
+.inv-mark-btn:hover { color: var(--tx); text-decoration: underline; }
+
+.ord-util-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+}
+.ord-util-links button {
+  border: 0;
+  background: transparent;
+  color: var(--mu);
+  font: 600 11.5px/1.2 inherit;
+  padding: 3px 2px;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+.ord-util-links button:hover { color: var(--tx); }
+
+.ord-danger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--bd-subtle);
+}
+.ord-danger-row button {
+  border: 0;
+  background: transparent;
+  color: var(--mu);
+  font: 600 11.5px/1.2 inherit;
+  padding: 4px 2px;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+.ord-danger-row button:hover { color: var(--tx); }
+.ord-danger-row button.er { color: color-mix(in srgb, var(--er) 82%, var(--mu)); }
+.ord-danger-row button.er:hover { color: var(--er); }
 
 .cust-match {
   display: none;

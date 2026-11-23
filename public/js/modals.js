@@ -1189,7 +1189,6 @@ async function addO() {
     toast(`Order ${res.order_code} created`, "ok");
     await refreshData();
     invM(res.order_code);
-    promptFirstInvoiceSend(res.order_code);
   } catch (err) {
     showAlert(err.message, { title: "Could Not Create Order", type: "er" });
   }
@@ -1471,47 +1470,58 @@ function lblH(o, forHalfA4 = false) {
   const s = sh();
   const seedStr = (o.trk || o.id) + o.id;
   const b = [...seedStr].map((c) => (c.charCodeAt(0) % 3) + 1);
+  const logoSrc = `${window.location.origin}/images/logos/logo-invoice.png`;
   const boxStyle = forHalfA4
-    ? "font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#000;border:2px solid #000;border-radius:8px;padding:14px 18px;width:100%;height:100%;background:#fff;display:flex;flex-direction:column;justify-content:space-between"
-    : "font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#000;border:2px solid #000;border-radius:10px;padding:16px 18px;width:100%;max-width:560px;margin:0 auto;background:#fff;display:flex;flex-direction:column;gap:10px";
+    ? "font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#000;border:2px solid #000;border-radius:8px;padding:12px 16px;width:100%;height:100%;background:#fff;display:flex;flex-direction:column;justify-content:space-between"
+    : "font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#000;border:2px solid #000;border-radius:10px;padding:14px 16px;width:100%;max-width:560px;margin:0 auto;background:#fff;display:flex;flex-direction:column;gap:10px";
+
+  const logoBlock =
+    `<div style="flex-shrink:0;display:flex;align-items:center">` +
+      `<img src="${logoSrc}" alt="${E(s.name)}" style="max-height:${forHalfA4 ? "38px" : "34px"};max-width:110px;width:auto;height:auto;object-fit:contain;display:block" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">` +
+      `<div style="display:none;font:400 28px/1 'Pinyon Script',cursive;color:#000;padding-right:4px">${E(s.name)}</div>` +
+    `</div>`;
 
   return (
     `<div style="${boxStyle}">` +
-      `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid #000;padding-bottom:8px">` +
-        `<div>` +
-          `<div style="font-size:10px;letter-spacing:0.12em;font-weight:700;color:#444">FROM</div>` +
-          `<div style="font-size:16px;font-weight:800">${E(s.name)} <span style="font-weight:600;font-size:13px">· ${E(s.phone)}</span></div>` +
-          `<div style="font-size:11.5px;color:#222;margin-top:2px">${E(s.addr)}</div>` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:2px solid #000;padding-bottom:9px">` +
+        `<div style="display:flex;align-items:center;gap:11px;min-width:0;flex:1">` +
+          logoBlock +
+          `<div style="width:1.5px;align-self:stretch;min-height:36px;background:#000;flex-shrink:0"></div>` +
+          `<div style="min-width:0">` +
+            `<div style="font-size:8.5px;letter-spacing:0.12em;font-weight:800;color:#333;text-transform:uppercase">IF UNDELIVERED, RETURN TO</div>` +
+            `<div style="font-size:13px;font-weight:800;line-height:1.25;margin-top:1px">${E(s.name)}${s.phone ? ` <span style="font-weight:600;font-size:11.5px">· ${E(s.phone)}</span>` : ""}</div>` +
+            `<div style="font-size:11px;color:#111;line-height:1.3;margin-top:1px">${E(s.addr || "—")}</div>` +
+          `</div>` +
         `</div>` +
         `<div style="text-align:right;flex-shrink:0">` +
           `<div style="display:inline-block;padding:3px 10px;background:#000;color:#fff;font-size:11px;font-weight:800;letter-spacing:0.06em;border-radius:4px">${E(o.courier).toUpperCase()}</div>` +
           `<div style="font-size:13px;font-weight:800;margin-top:4px">${o.id}</div>` +
-          `<div style="font-size:11px;color:#333">${o.date}</div>` +
+          `<div style="font-size:10.5px;color:#333">${o.date}</div>` +
         `</div>` +
       `</div>` +
 
       `<div style="display:grid;grid-template-columns:1.45fr 1fr;gap:14px;align-items:stretch;padding:6px 0">` +
         `<div>` +
-          `<div style="font-size:10px;letter-spacing:0.12em;font-weight:700;color:#444">DELIVER TO</div>` +
-          `<div style="font-size:21px;font-weight:800;line-height:1.15;margin-top:2px">${E(o.cust)}</div>` +
-          `<div style="font-size:14.5px;margin-top:4px;line-height:1.35">${E(o.addr || "—")}</div>` +
-          `<div style="font-size:17px;font-weight:800;margin-top:6px">Tel: ${E(o.phone)}</div>` +
+          `<div style="font-size:9.5px;letter-spacing:0.12em;font-weight:700;color:#444">DELIVER TO</div>` +
+          `<div style="font-size:20px;font-weight:800;line-height:1.15;margin-top:2px">${E(o.cust)}</div>` +
+          `<div style="font-size:14px;margin-top:4px;line-height:1.35">${E(o.addr || "—")}</div>` +
+          `<div style="font-size:16.5px;font-weight:800;margin-top:6px">Tel: ${E(o.phone)}</div>` +
         `</div>` +
         `<div style="border:2px solid #000;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:center;text-align:center;background:#f7f7f7">` +
-          `<div style="font-size:10.5px;letter-spacing:0.1em;font-weight:800">${o.pay === "COD" ? "COLLECT CASH (COD)" : "PREPAID · DO NOT COLLECT"}</div>` +
-          `<div style="font-size:24px;font-weight:800;margin-top:4px">${o.pay === "COD" ? fm(ot(o)) : fm(0)}</div>` +
+          `<div style="font-size:10px;letter-spacing:0.1em;font-weight:800">${o.pay === "COD" ? "COLLECT CASH (COD)" : "PREPAID · DO NOT COLLECT"}</div>` +
+          `<div style="font-size:23px;font-weight:800;margin-top:4px">${o.pay === "COD" ? fm(ot(o)) : fm(0)}</div>` +
           `<div style="font-size:10.5px;color:#333;margin-top:3px">${E(o.pay)}</div>` +
         `</div>` +
       `</div>` +
 
       `<div style="border-top:2px solid #000;padding-top:8px;display:flex;justify-content:space-between;align-items:flex-end;gap:14px">` +
-        `<div style="font-size:12px;line-height:1.45;flex:1">` +
-          `<div style="font-size:9.5px;letter-spacing:0.1em;font-weight:700;color:#444;margin-bottom:2px">PACKAGE CONTENTS</div>` +
+        `<div style="font-size:11.5px;line-height:1.45;flex:1">` +
+          `<div style="font-size:9px;letter-spacing:0.1em;font-weight:700;color:#444;margin-bottom:2px">PACKAGE CONTENTS</div>` +
           o.items.map((i) => `<b>${i.q}×</b> ${E(i.name || pr(i.p).name)} (${E(i.s)}/${E(i.c)})`).join(" &nbsp;·&nbsp; ") +
         `</div>` +
         `<div style="text-align:center;flex-shrink:0">` +
-          `<div style="display:flex;justify-content:center;height:34px">${b.map((w, i) => `<i style="display:block;width:${w * 2}px;background:${i % 2 ? "#fff" : "#000"}"></i>`).join("")}</div>` +
-          `<div style="font-size:11.5px;font-weight:800;letter-spacing:0.06em;margin-top:3px">${E(o.trk || o.id)}</div>` +
+          `<div style="display:flex;justify-content:center;height:32px">${b.map((w, i) => `<i style="display:block;width:${w * 2}px;background:${i % 2 ? "#fff" : "#000"}"></i>`).join("")}</div>` +
+          `<div style="font-size:11px;font-weight:800;letter-spacing:0.06em;margin-top:3px">${E(o.trk || o.id)}</div>` +
         `</div>` +
       `</div>` +
     `</div>`
@@ -2120,7 +2130,7 @@ function invM(id) {
 
   const needInv = typeof needsInitialInvoice === "function" ? needsInitialInvoice(o) : false;
   const statusWa = buildStatusWhatsAppUrl(o, o.st);
-  const nextWaLabel = `Send "${ST[o.st]}" Text (WhatsApp)`;
+  const nextWaLabel = `Send "${ST[o.st]}" Update`;
   const isInv = DOC_TAB !== "lbl";
 
   const stepperHtml = o.st < 5
@@ -2134,30 +2144,33 @@ function invM(id) {
 
   const notifyBlock = o.st >= 5
     ? `<div class="inv-send-card">` +
-        `<div class="inv-send-meta"><span>Order ${E(ST[o.st])}</span><span class="pill er">Closed</span></div>` +
-        `<button type="button" class="btn s sm" onclick="shareInvoiceImage('${E(o.id)}')">Export Invoice PNG</button>` +
+        `<div class="inv-send-meta"><span class="mu">Order ${E(ST[o.st])}</span><span class="pill er">Closed</span></div>` +
+        `<button type="button" class="btn s sm" onclick="downloadInvoicePng('${E(o.id)}')">Save Invoice Image</button>` +
       `</div>`
     : needInv
     ? `<div class="inv-send-card">` +
         `<div class="inv-send-meta">` +
-          `<span>Step 1 · Initial Invoice</span>` +
-          `<div style="display:flex;align-items:center;gap:6px">` +
-            `<span class="pill wn">Pending</span>` +
-            `<button type="button" class="inv-mark-btn" onclick="markOrderInvSentManually('${E(o.id)}')">Mark Sent</button>` +
-          `</div>` +
+          `<span>1st Message · Invoice</span>` +
+          `<button type="button" class="inv-mark-btn" onclick="markOrderInvSentManually('${E(o.id)}')">Mark Sent</button>` +
         `</div>` +
-        `<button type="button" class="btn" onclick="shareInvoiceImage('${E(o.id)}')">Send Invoice (1st Time)</button>` +
-        `<div class="inv-send-hint">1st click shares the Mivora invoice. Every update after that automatically sends as a clean WhatsApp text message.</div>` +
-        (statusWa ? `<button type="button" class="btn s sm" onclick="sendOrderTextAndMark('${E(o.id)}')">Send Text Message Instead</button>` : "") +
+        `<button type="button" class="btn" onclick="shareInvoiceImage('${E(o.id)}')">Send Invoice Image</button>` +
+        `<div class="inv-send-hint">Sends the invoice image first. Every update after this goes as a WhatsApp text.</div>` +
+        `<div class="ord-util-links">` +
+          (statusWa ? `<button type="button" onclick="sendOrderTextAndMark('${E(o.id)}')">Send Text Instead</button>` : "") +
+          `<button type="button" onclick="copyTrackLink('${E(o.id)}')">Copy Track Link</button>` +
+        `</div>` +
       `</div>`
-    : `<div class="inv-send-card is-sent">` +
-        `<div class="inv-send-meta"><span class="ok">✓ Invoice Sent</span><span class="pill ok">Text Updates</span></div>` +
+    : `<div class="inv-send-card">` +
+        `<div class="inv-send-meta">` +
+          `<span class="inv-sent-lbl">✓ Invoice Sent</span>` +
+          `<button type="button" class="inv-mark-btn" onclick="shareInvoiceImage('${E(o.id)}')">Resend Invoice</button>` +
+        `</div>` +
         (statusWa
           ? `<a class="btn" target="_blank" rel="noopener" href="${statusWa}">${nextWaLabel}</a>`
           : `<button type="button" class="btn" disabled>Add WhatsApp Number</button>`) +
-        `<div class="ord-act-grid">` +
-          `<button type="button" class="btn s sm" onclick="copyStatusMessage('${E(o.id)}')">Copy Text</button>` +
-          `<button type="button" class="btn s sm" onclick="shareInvoiceImage('${E(o.id)}')">Resend Invoice</button>` +
+        `<div class="ord-util-links">` +
+          `<button type="button" onclick="copyStatusMessage('${E(o.id)}')">Copy Text</button>` +
+          `<button type="button" onclick="copyTrackLink('${E(o.id)}')">Copy Track Link</button>` +
         `</div>` +
       `</div>`;
 
@@ -2180,25 +2193,21 @@ function invM(id) {
           `<label>Tracking Number<input value="${E(o.trk)}" placeholder="Tracking Number" onchange="patchOrder('${o.id}',{trk:this.value},true)"></label>` +
           `<label>WhatsApp Number<input value="${E(o.wa || o.phone)}" placeholder="Phone Number" onchange="patchOrder('${o.id}',{wa:this.value},true)"></label>` +
 
-          `<div style="height:1px;background:var(--gb);margin:2px 0"></div>` +
           notifyBlock +
 
           `<div class="ord-act-grid">` +
-            `<button type="button" class="btn s sm" onclick="downloadInvoicePng('${E(o.id)}')">Save PNG</button>` +
-            `<button type="button" class="btn s sm" onclick="printDoc('${o.id}','inv')">Print A4</button>` +
+            `<button type="button" class="btn s sm" onclick="downloadInvoicePng('${E(o.id)}')">Save Invoice</button>` +
             `<button type="button" class="btn s sm" onclick="printDoc('${o.id}','lbl')">Print Label</button>` +
-            `<button type="button" class="btn s sm" onclick="dl('${o.id}','lbl')">Save Label</button>` +
           `</div>` +
 
-          `<div style="height:1px;background:var(--gb);margin:2px 0"></div>` +
           `<div class="ord-act-grid">` +
             `<button type="button" class="btn s sm" onclick="editOrdM('${o.id}')">Edit Details</button>` +
             (o.st < 5 ? `<button type="button" class="btn s sm" onclick="exchM('${o.id}')">Size Exchange</button>` : `<button type="button" class="btn s sm" onclick="copyTrackLink('${o.id}')">Track Link</button>`) +
           `</div>` +
-          (o.st < 5 ? `<button type="button" class="btn s sm" onclick="copyTrackLink('${o.id}')">Copy Public Tracking Link</button>` : "") +
-          `<div class="ord-act-grid">` +
-            `<button type="button" class="btn s sm" onclick="cancelOrderPrompt('${o.id}')">Cancel Order</button>` +
-            (isAdmin() ? `<button type="button" class="btn s sm er" onclick="delOrder('${o.id}')">Delete</button>` : `<span></span>`) +
+
+          `<div class="ord-danger-row">` +
+            (o.st < 5 ? `<button type="button" onclick="cancelOrderPrompt('${o.id}')">Cancel Order</button>` : `<span></span>`) +
+            (isAdmin() ? `<button type="button" class="er" onclick="delOrder('${o.id}')">Delete Order</button>` : `<span></span>`) +
           `</div>` +
         `</div>` +
 
@@ -2208,7 +2217,9 @@ function invM(id) {
               `<span class="${isInv ? "on" : ""}" onclick="switchDocTab('${o.id}','inv')">Invoice Preview</span>` +
               `<span class="${!isInv ? "on" : ""}" onclick="switchDocTab('${o.id}','lbl')">Courier Label</span>` +
             `</span>` +
-            `<button type="button" class="btn sm" onclick="printDoc('${o.id}','${isInv ? "inv" : "lbl"}')">Print ${isInv ? "A4 Invoice" : "Half-A4 Label"}</button>` +
+            (isInv
+              ? `<button type="button" class="btn sm" onclick="downloadInvoicePng('${E(o.id)}')">Save Invoice Image</button>`
+              : `<button type="button" class="btn sm" onclick="printDoc('${o.id}','lbl')">Print / Save Label</button>`) +
           `</div>` +
           `<div class="paper-sheet ${isInv ? "" : "is-lbl"}">${isInv ? invH(o, false) : lblH(o, false)}</div>` +
         `</div>` +
