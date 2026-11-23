@@ -2007,11 +2007,15 @@ table .mv-sel-btn {
   opacity: 0.18;
 }
 
-/* Reserve top Dashboard Real-Time Summary height while fetching on slow signal (prevents bottom jump) */
-.rc-summary-wrap:empty,
-#adminSummaryRoot:empty,
-#dashboardSummary:empty {
-  display: block;
+/* Synchronized Dashboard Top-to-Bottom Load (Eliminates bottom-first jump on slow connections) */
+#admin-summary-root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  width: 100%;
+}
+#admin-summary-root:empty {
   min-height: 410px;
   border-radius: 20px;
   background: var(--sf-card);
@@ -2019,9 +2023,7 @@ table .mv-sel-btn {
   position: relative;
   overflow: hidden;
 }
-.rc-summary-wrap:empty::after,
-#adminSummaryRoot:empty::after,
-#dashboardSummary:empty::after {
+#admin-summary-root:empty::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -2029,13 +2031,22 @@ table .mv-sel-btn {
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
   animation: shimmer 1.25s infinite;
 }
+#view[data-dash-sync="wait"] {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none;
+  transform: translate3d(0, 10px, 0);
+}
+#view[data-dash-sync="ready"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 280ms ease, transform 360ms var(--ease-silk);
+}
 
 @media (max-width: 700px) {
-  .rc-summary-wrap:empty,
-  #adminSummaryRoot:empty,
-  #dashboardSummary:empty {
-    min-height: 480px;
-  }
+  #admin-summary-root { gap: 12px; }
+  #admin-summary-root:empty { min-height: 480px; }
 }
 
 /* Prevent Dashboard flash behind initial splash screen */

@@ -1,7 +1,27 @@
 <%- include('../partials/head') %>
 <%- include('../partials/sidebar') %>
 <%- include('../partials/topbar') %>
-<div id="admin-summary-root"></div>
-<div id="view"></div>
-<script src="/js/admin-summary.bundle.js" defer></script>
+<div id="admin-summary-root">
+  <div class="sk-wrap mv-dash-sk" data-mv-sk="1" aria-busy="true">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:4px 2px">
+      <div style="display:grid;gap:8px;width:min(320px,68%)">
+        <div class="sk-line" style="height:11px;width:46%"></div>
+        <div class="sk-line" style="height:30px;width:84%"></div>
+      </div>
+      <div class="sk-line" style="height:34px;width:154px;border-radius:12px"></div>
+    </div>
+    <div class="grid k4">
+      <div class="g card"><div class="sk-line" style="height:11px;width:46%;margin-bottom:12px"></div><div class="sk-line" style="height:28px;width:72%"></div><div class="sk-line" style="height:10px;width:54%;margin-top:10px"></div></div>
+      <div class="g card"><div class="sk-line" style="height:11px;width:46%;margin-bottom:12px"></div><div class="sk-line" style="height:28px;width:72%"></div><div class="sk-line" style="height:10px;width:54%;margin-top:10px"></div></div>
+      <div class="g card"><div class="sk-line" style="height:11px;width:46%;margin-bottom:12px"></div><div class="sk-line" style="height:28px;width:72%"></div><div class="sk-line" style="height:10px;width:54%;margin-top:10px"></div></div>
+      <div class="g card"><div class="sk-line" style="height:11px;width:46%;margin-bottom:12px"></div><div class="sk-line" style="height:28px;width:72%"></div><div class="sk-line" style="height:10px;width:54%;margin-top:10px"></div></div>
+    </div>
+    <div class="grid c2">
+      <div class="g card"><div class="sk-line" style="height:14px;width:36%;margin-bottom:14px"></div><div class="sk-box" style="height:220px"></div></div>
+      <div class="g card"><div class="sk-line" style="height:14px;width:48%;margin-bottom:14px"></div><div class="sk-box" style="height:220px"></div></div>
+    </div>
+  </div>
+</div>
+<div id="view" data-dash-sync="wait"></div>
+<script src="/js/admin-summary.bundle.js" defer onerror="window.__mvSummaryFailed=true;window.dispatchEvent(new Event('mivora:summary-fallback'))"></script>
 <%- include('../partials/footer') %>
