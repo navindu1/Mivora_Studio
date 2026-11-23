@@ -300,6 +300,7 @@ async function apiCall(url, options = {}) {
   const res = await fetch(url, { ...options, headers: { ...headers, ...(options.headers || {}) } });
   if (res.status === 401) {
     sessionStorage.removeItem("mv_cache");
+    sessionStorage.removeItem("mv_admin_summary_cache_v1");
     window.location.href = "/login";
     throw new Error("Unauthorized");
   }
@@ -435,7 +436,7 @@ function isInvoiceSent(code) {
 // True only when the order still needs its 1st-time Invoice (New/Confirmed & not marked sent)
 function needsInitialInvoice(o) {
   if (!o) return false;
-  if (o.st >= 2) return false; // Packed / Dispatched / Delivered always use clean text updates
+  if (o.st >= 2) return false;
   return !isInvoiceSent(o.id);
 }
 
@@ -696,6 +697,7 @@ async function logout() {
   await fetch("/api/auth/logout", { method: "POST", headers: { "x-requested-with": "XMLHttpRequest" } });
   sessionStorage.removeItem("mv_loaded");
   sessionStorage.removeItem("mv_cache");
+  sessionStorage.removeItem("mv_admin_summary_cache_v1");
   window.location.href = "/login";
 }
 
@@ -812,18 +814,25 @@ function initPage(renderFn, afterRenderFn) {
   });
 
   const ld = $("#ld");
-  if (ld && !sessionStorage.getItem("mv_loaded")) {
+  const isFirstBoot = !sessionStorage.getItem("mv_loaded");
+  if (ld && isFirstBoot) {
     splashActive = true;
+    document.documentElement.classList.add("mv-booting");
     sessionStorage.setItem("mv_loaded", "1");
-    const minSplash = new Promise((r) => setTimeout(r, 450));
+    const minSplash = new Promise((r) => setTimeout(r, 1150));
     Promise.all([refreshData(false), minSplash]).finally(() => {
       splashActive = false;
       AN = 1;
       if (hasCache) draw();
-      ld.classList.add("out");
-      setTimeout(() => ld.remove(), 550);
+      else renderChrome();
+      document.documentElement.classList.remove("mv-booting");
+      requestAnimationFrame(() => {
+        ld.classList.add("out");
+        setTimeout(() => ld.remove(), 650);
+      });
     });
   } else {
+    document.documentElement.classList.remove("mv-booting");
     if (ld) ld.remove();
     if (hasCache) {
       AN = 1;
@@ -1042,3 +1051,49 @@ document.addEventListener("DOMContentLoaded", () => {
   syncSelects();
   _selObs.observe(document.body, { childList: true, subtree: true });
 });
+
+/* ==================== INSTANT STALE-WHILE-REVALIDATE CACHE FOR /api/admin/summary ==================== */
+(function installSummaryCache() {
+  if (typeof window === "undefined" || typeof window.fetch !== "function" || window.__mvFetchPatched) return;
+  window.__mvFetchPatched = true;
+  const origFetch = window.fetch.bind(window);
+  const SUM_KEY = "mv_admin_summary_cache_v1";
+
+  window.fetch = async function (input, init) {
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    const method = ((init && init.method) || (typeof input === "object" && input && input.method) || "GET").toUpperCase();
+    const isSummary = method === "GET" && /\/api\/admin\/summary(\?|$)/.test(url);
+
+    if (!isSummary) return origFetch(input, init);
+
+    const isForced = Boolean(init && init.headers && (init.headers["x-mv-fresh"] || init.headers["X-MV-Fresh"]));
+    let cached = null;
+    try { cached = sessionStorage.getItem(SUM_KEY); } catch {}
+
+    // If we have a recent cached summary and this is initial page mount, return it immediately and refresh in background
+    if (cached && !isForced && !window.__mvSummaryServedOnce) {
+      window.__mvSummaryServedOnce = true;
+      origFetch(input, init)
+        .then((res) => (res.ok ? res.clone().text() : null))
+        .then((freshText) => {
+          if (freshText && freshText !== cached) {
+            try { sessionStorage.setItem(SUM_KEY, freshText); } catch {}
+            window.dispatchEvent(new CustomEvent("mivora:data-changed"));
+          }
+        })
+        .catch(() => {});
+      return new Response(cached, {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+
+    const res = await origFetch(input, init);
+    if (res.ok) {
+      res.clone().text().then((txt) => {
+        try { sessionStorage.setItem(SUM_KEY, txt); } catch {}
+      }).catch(() => {});
+    }
+    return res;
+  };
+})();

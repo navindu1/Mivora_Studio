@@ -142,27 +142,53 @@ select optgroup {
   box-shadow: 0 2px 8px rgba(106, 4, 15, 0.28);
 }
 
+/* Bespoke Mivora Atelier Tags (Theme-Matched Neutral Surface + Crisp Dot Indicator) */
 .pill {
-  display: inline-block;
-  padding: 3px 9px;
-  border-radius: 99px;
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.015em;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+  color: var(--tx);
   background: var(--sf-2);
   border: 1px solid var(--bd-subtle);
+  white-space: nowrap;
 }
-.pill.ok {
-  background: color-mix(in srgb, var(--ok) 13%, transparent);
-  border-color: color-mix(in srgb, var(--ok) 26%, transparent);
-}
-.pill.wn {
-  background: color-mix(in srgb, var(--c2) 14%, transparent);
-  border-color: color-mix(in srgb, var(--c2) 28%, transparent);
-}
+.pill.ok,
+.pill.wn,
 .pill.er {
-  background: color-mix(in srgb, var(--er) 13%, transparent);
-  border-color: color-mix(in srgb, var(--er) 26%, transparent);
+  background: var(--sf-2);
+  border-color: var(--gb);
+  color: var(--tx);
+}
+.pill.ok::before,
+.pill.wn::before,
+.pill.er::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.pill.ok::before {
+  background: var(--ok);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--ok) 45%, transparent);
+}
+.pill.wn::before {
+  background: var(--gold);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--gold) 45%, transparent);
+}
+.pill.er::before {
+  background: var(--er);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--er) 45%, transparent);
+}
+:root[data-wp="warm"] .pill {
+  background: rgba(106, 4, 15, 0.055);
+  border-color: rgba(106, 4, 15, 0.13);
 }
 
 .meta-tag {
@@ -858,13 +884,11 @@ tr:last-child td { border: 0; }
 .oc-price { font-size: 14.5px; font-weight: 700; color: var(--tx); white-space: nowrap; }
 .oc-badges { display: inline-flex; align-items: center; gap: 5px; }
 .inv-done-tag {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--mu);
-  padding: 2px 6px;
-  border-radius: 99px;
-  background: var(--sf-2);
-  border: 1px solid var(--bd-subtle);
+  padding: 2px 4px;
+  letter-spacing: 0.01em;
 }
 
 .oc-trk-strip {
@@ -1965,4 +1989,61 @@ table .mv-sel-btn {
   .mb .btn, .mb select, .mb input, .mb .fr { display: none !important; }
   body > *:not(#m) { display: none !important; }
   .mdl { position: static; background: none; padding: 0; }
+}
+/* ==================== SMOOTH IN-PLACE SWAPS & DASHBOARD TOP SKELETON GUARD ==================== */
+.paper-sheet {
+  transition: opacity 160ms ease, transform 200ms var(--ease-silk);
+}
+.paper-sheet.is-swapping {
+  opacity: 0;
+  transform: translate3d(0, 6px, 0);
+}
+
+/* Targeted in-place image fade on Inventory Product Cards (zero full-page reload) */
+.pcard-media img {
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 170ms ease;
+}
+.pcard-media img.is-fading {
+  opacity: 0.18;
+}
+
+/* Reserve top Dashboard Real-Time Summary height while fetching on slow signal (prevents bottom jump) */
+.rc-summary-wrap:empty,
+#adminSummaryRoot:empty,
+#dashboardSummary:empty {
+  display: block;
+  min-height: 410px;
+  border-radius: 20px;
+  background: var(--sf-card);
+  border: 1px solid var(--bd-subtle);
+  position: relative;
+  overflow: hidden;
+}
+.rc-summary-wrap:empty::after,
+#adminSummaryRoot:empty::after,
+#dashboardSummary:empty::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+  animation: shimmer 1.25s infinite;
+}
+
+@media (max-width: 700px) {
+  .rc-summary-wrap:empty,
+  #adminSummaryRoot:empty,
+  #dashboardSummary:empty {
+    min-height: 480px;
+  }
+}
+
+/* Prevent Dashboard flash behind initial splash screen */
+html.mv-booting .app,
+html.mv-booting #bn {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+html:not(.mv-booting) #ld {
+  display: none !important;
 }

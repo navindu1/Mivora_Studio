@@ -62,6 +62,9 @@
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="apple-touch-icon" href="/icon.svg">
   <style>
+    html.mv-booting .app, html.mv-booting #bn { opacity: 0 !important; visibility: hidden !important; }
+html:not(.mv-booting) #ld { display: none !important; }
+#ld { position: fixed; inset: 0; z-index: 120; display: grid; place-content: center; justify-items: center; background: inherit; }
     html{background:#F6EFE4;color-scheme:light}
     html[data-wp="dusk"]{background:#26070a;color-scheme:dark}
     html[data-wp="midnight"]{background:#0f0506;color-scheme:dark}
@@ -74,6 +77,7 @@
         var wp = saved.wp || (matchMedia("(prefers-color-scheme:dark)").matches ? "midnight" : "warm");
         document.documentElement.dataset.wp = wp;
         if (saved.nv) document.documentElement.classList.add("nh");
+        if (!sessionStorage.getItem("mv_loaded")) document.documentElement.classList.add("mv-booting");
       } catch (e) {}
     })();
   </script>

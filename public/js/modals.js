@@ -1620,14 +1620,45 @@ function downloadBulkLabels(codes) {
 }
 
 function switchDocTab(id, tab) {
+  if (DOC_TAB === tab) return;
   DOC_TAB = tab;
-  if (window.MVMotion) {
-    MVMotion.transition(() => {
-      invM(id);
-      requestAnimationFrame(() => MVMotion.syncTabGliders($("#m")));
-    });
+  const o = S.O.find((x) => x.id === id);
+  const sheet = $("#ordPaperSheet");
+  const tabsBar = $("#ordDocTabs");
+  if (!o || !sheet || !tabsBar) return invM(id);
+
+  const isInv = tab !== "lbl";
+
+  // 1. Slide active tab pill without rebuilding the modal
+  tabsBar.querySelectorAll("span[data-doc]").forEach((el) => {
+    el.classList.toggle("on", el.dataset.doc === tab);
+  });
+  if (window.MVMotion) MVMotion.syncTabGliders(tabsBar.parentElement);
+
+  // 2. Update top-right document action button
+  const actBtn = $("#ordStageActBtn");
+  if (actBtn) {
+    actBtn.textContent = isInv ? "Save Invoice Image" : "Print / Save Label";
+    actBtn.onclick = () => (isInv ? downloadInvoicePng(o.id) : printDoc(o.id, "lbl"));
+  }
+
+  // 3. Smoothly crossfade ONLY the paper sheet content
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const swapContent = () => {
+    sheet.classList.toggle("is-lbl", !isInv);
+    sheet.innerHTML = isInv ? invH(o, false) : lblH(o, false);
+    if (!reduced) {
+      void sheet.offsetWidth;
+      sheet.classList.remove("is-swapping");
+    }
+  };
+
+  if (reduced) {
+    swapContent();
   } else {
-    invM(id);
+    sheet.classList.add("is-swapping");
+    clearTimeout(sheet._swapTimer);
+    sheet._swapTimer = setTimeout(swapContent, 130);
   }
 }
 
@@ -2213,19 +2244,22 @@ function invM(id) {
 
         `<div class="ord-stage">` +
           `<div class="ord-stage-bar">` +
-            `<span class="tabs">` +
-              `<span class="${isInv ? "on" : ""}" onclick="switchDocTab('${o.id}','inv')">Invoice Preview</span>` +
-              `<span class="${!isInv ? "on" : ""}" onclick="switchDocTab('${o.id}','lbl')">Courier Label</span>` +
+            `<span class="tabs" id="ordDocTabs">` +
+              `<span class="${isInv ? "on" : ""}" data-doc="inv" onclick="switchDocTab('${E(o.id)}','inv')">Invoice Preview</span>` +
+              `<span class="${!isInv ? "on" : ""}" data-doc="lbl" onclick="switchDocTab('${E(o.id)}','lbl')">Courier Label</span>` +
             `</span>` +
             (isInv
-              ? `<button type="button" class="btn sm" onclick="downloadInvoicePng('${E(o.id)}')">Save Invoice Image</button>`
-              : `<button type="button" class="btn sm" onclick="printDoc('${o.id}','lbl')">Print / Save Label</button>`) +
+              ? `<button type="button" class="btn sm" id="ordStageActBtn" onclick="downloadInvoicePng('${E(o.id)}')">Save Invoice Image</button>`
+              : `<button type="button" class="btn sm" id="ordStageActBtn" onclick="printDoc('${E(o.id)}','lbl')">Print / Save Label</button>`) +
           `</div>` +
-          `<div class="paper-sheet ${isInv ? "" : "is-lbl"}">${isInv ? invH(o, false) : lblH(o, false)}</div>` +
+          `<div class="paper-sheet ${isInv ? "" : "is-lbl"}" id="ordPaperSheet">${isInv ? invH(o, false) : lblH(o, false)}</div>` +
         `</div>` +
       `</div>` +
     `</div>`
   );
+  requestAnimationFrame(() => {
+    if (window.MVMotion) MVMotion.syncTabGliders($("#m"));
+  });
 }
 
 /* ==================== FINANCE, CUSTOMERS, SUPPLIERS, PLANNER, USERS ==================== */

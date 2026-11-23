@@ -1,4 +1,4 @@
-// Mivora Studio v4 - Professional Apparel Inventory Catalog
+// Mivora Studio v5.1 - Editorial Apparel Inventory Catalog (Zero-Flash In-Place Photo/Swatch Switching)
 
 let VM = "grid";
 let SA = false;
@@ -30,11 +30,75 @@ function clearInvFilters() {
   draw();
 }
 
+function updateProductCardMedia(id) {
+  const p = S.P.find((x) => x.id === id);
+  const card = document.querySelector(`.pcard[data-pid="${id}"]`);
+  if (!p || !card) return draw();
+
+  const cols = p.cols || [];
+  const slides = pSlides(p);
+  const view = CARD_VIEW[id];
+  const activeColor = view && cols.includes(view.color) ? view.color : (slides[0]?.color || cols[0] || "");
+  const cImgs = pColorImgs(p, activeColor);
+  const activeUrl = view
+    ? (cImgs[view.idx] || cImgs[0] || (!Object.keys(p.imgs || {}).length ? p.img : ""))
+    : (cImgs[0] || p.img || slides[0]?.url || "");
+
+  const mediaBox = card.querySelector(".pcard-media");
+  if (mediaBox) {
+    mediaBox.style.background = activeUrl ? "" : `linear-gradient(145deg,${colHex(activeColor)},#1e0b11)`;
+
+    const existingImg = mediaBox.querySelector("img");
+    const existingFb = mediaBox.querySelector(".pcard-fallback");
+
+    if (activeUrl) {
+      if (existingFb) existingFb.remove();
+      if (existingImg) {
+        if (existingImg.getAttribute("src") !== activeUrl) {
+          existingImg.classList.add("is-fading");
+          const finishFade = () => existingImg.classList.remove("is-fading");
+          existingImg.onload = finishFade;
+          existingImg.onerror = finishFade;
+          existingImg.src = activeUrl;
+          if (existingImg.complete) requestAnimationFrame(finishFade);
+        }
+      } else {
+        const img = document.createElement("img");
+        img.src = activeUrl;
+        img.alt = p.name;
+        img.loading = "lazy";
+        mediaBox.prepend(img);
+      }
+    } else {
+      if (existingImg) existingImg.remove();
+      if (existingFb) {
+        const sm = existingFb.querySelector("small");
+        if (sm) sm.textContent = fmtColor(activeColor);
+      } else {
+        const fb = document.createElement("div");
+        fb.className = "pcard-fallback";
+        fb.innerHTML = `<b>${E(p.name.split(" ")[0])}</b><small>${E(fmtColor(activeColor))}</small>`;
+        mediaBox.prepend(fb);
+      }
+    }
+
+    const colTag = mediaBox.querySelector(".pcard-col-tag");
+    if (colTag) {
+      colTag.textContent = fmtColor(activeColor);
+      colTag.style.display = activeColor ? "" : "none";
+    }
+  }
+
+  // Update active swatch ring on this card only
+  card.querySelectorAll(".sw-btn").forEach((sw) => {
+    sw.classList.toggle("on", sw.dataset.c === activeColor);
+  });
+}
+
 function pickCardColor(e, id, color) {
   e.stopPropagation();
   CARD_VIEW[id] = { color, idx: 0 };
-  if (window.MVMotion) MVMotion.transition(() => draw());
-  else draw();
+  updateProductCardMedia(id);
 }
 
 function slideCardPhoto(e, id, dir) {
@@ -53,8 +117,7 @@ function slideCardPhoto(e, id, dir) {
   const colorList = pColorImgs(p, next.color);
   const subIdx = Math.max(0, colorList.indexOf(next.url));
   CARD_VIEW[id] = { color: next.color, idx: subIdx };
-  if (window.MVMotion) MVMotion.transition(() => draw());
-  else draw();
+  updateProductCardMedia(id);
 }
 
 function renderInventory() {
@@ -151,12 +214,12 @@ function renderInventory() {
       : "";
 
     return (
-      `<div class="g pcard" onclick="mxM(${p.id})">` +
+      `<div class="g pcard" data-pid="${p.id}" onclick="mxM(${p.id})">` +
         `<div class="pcard-media" style="${bgStyle}">` +
           `${media}${arrows}` +
           `<span class="pcard-sku">${E(p.sku)}</span>` +
           `<span class="pcard-st ${stCls}">${stLabel}</span>` +
-          (activeColor ? `<span class="pcard-col-tag">${E(fmtColor(activeColor))}</span>` : "") +
+          `<span class="pcard-col-tag" style="${activeColor ? "" : "display:none"}">${E(fmtColor(activeColor))}</span>` +
         `</div>` +
 
         `<div class="pcard-body">` +
@@ -215,7 +278,7 @@ function renderInventory() {
         return (
           `<tr onclick="mxM(${p.id})" style="cursor:pointer">` +
           `<td><div style="display:flex;align-items:center;gap:10px">${thumb ? `<img src="${E(thumb)}" style="width:36px;height:44px;object-fit:cover;object-position:center 15%;border-radius:8px;flex-shrink:0">` : `<span style="width:36px;height:44px;border-radius:8px;background:linear-gradient(135deg,${colHex(p.cols[0])},#2a1020);display:grid;place-items:center;color:#fff;font-family:'Pinyon Script',cursive;font-size:19px;flex-shrink:0">${E(p.name[0])}</span>`}<div><b>${E(p.name)}</b>${p.fabric ? `<div class="mu" style="font-size:11px">${E(p.fabric)}</div>` : ""}</div></div></td>` +
-          `<td><span class="mu mono-code">${E(p.sku)}</span></td>` +
+          `<td><span class="mu">${E(p.sku)}</span></td>` +
           `<td>${E(p.cat)}</td>` +
           `<td><div class="swatches" style="gap:7px;padding:0">${(p.cols || []).slice(0, 5).map((c) => `<i class="sw" style="width:13px;height:13px;background:${colHex(c)}" title="${E(fmtColor(c))}"></i>`).join("")}</div></td>` +
           `<td><small class="mu">${E(formatSizeRange(pSizes(p)))}</small>${brk.length ? `<div><span class="broken-pill">Out: ${E(brk.join(","))}</span></div>` : ""}</td>` +
@@ -242,35 +305,35 @@ function renderInventory() {
       `<div class="inv-tier1">` +
         `<div class="inv-tier1-l">` +
           `<span class="tabs"><span class="${VM === "grid" ? "on" : ""}" onclick="VM='grid';draw()">Grid</span><span class="${VM !== "grid" ? "on" : ""}" onclick="VM='tbl';draw()">Table</span></span>` +
+          `<select onchange="INV_SORT=this.value;draw()" aria-label="Sort products">` +
+            `<option value="newest" ${INV_SORT === "newest" ? "selected" : ""}>Sort: Newest</option>` +
+            `<option value="name" ${INV_SORT === "name" ? "selected" : ""}>Sort: Name A–Z</option>` +
+            `<option value="stock_asc" ${INV_SORT === "stock_asc" ? "selected" : ""}>Sort: Stock Low → High</option>` +
+            `<option value="stock_desc" ${INV_SORT === "stock_desc" ? "selected" : ""}>Sort: Stock High → Low</option>` +
+            `<option value="price_desc" ${INV_SORT === "price_desc" ? "selected" : ""}>Sort: Price High → Low</option>` +
+            (adm ? `<option value="margin_desc" ${INV_SORT === "margin_desc" ? "selected" : ""}>Sort: Margin High → Low</option>` : "") +
+          `</select>` +
           `<span class="inv-count">${L.length} style${L.length === 1 ? "" : "s"}</span>` +
         `</div>` +
         `<div class="inv-tier1-r">` +
-          `<button type="button" class="btn s sm" onclick="SA=!SA;INV_CAT='ALL';draw()">${SA ? "Active" : "Archived (" + S.P.filter((p) => p.arch).length + ")"}</button>` +
+          `<button type="button" class="btn s sm" onclick="SA=!SA;INV_CAT='ALL';draw()">${SA ? "Active Catalog" : "Archived (" + S.P.filter((p) => p.arch).length + ")"}</button>` +
           `<button type="button" class="btn s sm" onclick="stkM()">Restock</button>` +
-          `<button type="button" class="btn sm" onclick="prdM()">+ Product</button>` +
+          `<button type="button" class="btn sm" onclick="prdM()">+ Add Product</button>` +
         `</div>` +
       `</div>` +
 
       `<div class="inv-tier2">` +
         `<div class="chip-row">${cats.map((c) => `<button type="button" class="chip ${c === INV_CAT ? "on" : ""}" data-cat="${E(c)}" onclick="setInvCat(this.dataset.cat)">${c === "ALL" ? "All" : E(c)}<em>${catCounts[c]}</em></button>`).join("")}</div>` +
-        `<div class="inv-tier2-selects">` +
-          `<select onchange="INV_SORT=this.value;draw()" aria-label="Sort products">` +
-            `<option value="newest" ${INV_SORT === "newest" ? "selected" : ""}>Sort: Newest</option>` +
-            `<option value="name" ${INV_SORT === "name" ? "selected" : ""}>Sort: Name A–Z</option>` +
-            `<option value="stock_asc" ${INV_SORT === "stock_asc" ? "selected" : ""}>Stock: Low → High</option>` +
-            `<option value="stock_desc" ${INV_SORT === "stock_desc" ? "selected" : ""}>Stock: High → Low</option>` +
-            `<option value="price_desc" ${INV_SORT === "price_desc" ? "selected" : ""}>Price: High → Low</option>` +
-            (adm ? `<option value="margin_desc" ${INV_SORT === "margin_desc" ? "selected" : ""}>Margin: High → Low</option>` : "") +
-          `</select>` +
+        `<div class="inv-tier2-selects${hasFilters ? "" : " single"}">` +
           `<select onchange="INV_ST=this.value;draw()" aria-label="Filter by stock status">` +
-            `<option value="ALL" ${INV_ST === "ALL" ? "selected" : ""}>All Stock</option>` +
+            `<option value="ALL" ${INV_ST === "ALL" ? "selected" : ""}>All Stock Status</option>` +
             `<option value="ok" ${INV_ST === "ok" ? "selected" : ""}>In Stock</option>` +
             `<option value="wn" ${INV_ST === "wn" ? "selected" : ""}>Low Stock</option>` +
             `<option value="er" ${INV_ST === "er" ? "selected" : ""}>Out of Stock</option>` +
-            `<option value="brk" ${INV_ST === "brk" ? "selected" : ""}>Broken Sizes</option>` +
+            `<option value="brk" ${INV_ST === "brk" ? "selected" : ""}>Broken Size Runs</option>` +
           `</select>` +
+          (hasFilters ? `<button type="button" class="btn sm s" onclick="clearInvFilters()">Clear</button>` : "") +
         `</div>` +
-        (hasFilters ? `<button type="button" class="btn sm s" onclick="clearInvFilters()">Clear</button>` : "") +
       `</div>` +
     `</div>` +
 
@@ -281,8 +344,8 @@ function renderInventory() {
         ? S.log.slice(0, 10).map(
             (l) =>
               `<div class="log-row">` +
-              `<div><b>${E(l.p)}</b> <span class="meta-tag" style="margin-left:8px">${E(l.k)}</span><div class="mu" style="font-size:12px;margin-top:2px">${E(l.n) || "Adjustment"}</div></div>` +
-              `<div style="text-align:right;flex-shrink:0"><span class="pill ${l.q > 0 ? "ok" : "er"}">${l.q > 0 ? "+" : ""}${l.q}</span><div class="mu mono-code" style="font-size:10.5px;margin-top:3px">${l.d}</div></div>` +
+              `<div><b>${E(l.p)}</b> <span class="pill" style="margin-left:5px">${E(l.k)}</span><div class="mu" style="font-size:12px;margin-top:2px">${E(l.n) || "Adjustment"}</div></div>` +
+              `<div style="text-align:right;flex-shrink:0"><span class="pill ${l.q > 0 ? "ok" : "er"}">${l.q > 0 ? "+" : ""}${l.q}</span><div class="mu" style="font-size:11px;margin-top:3px">${l.d}</div></div>` +
               `</div>`
           ).join("")
         : `<p class="mu" style="margin:4px 0">No stock movements recorded.</p>`
