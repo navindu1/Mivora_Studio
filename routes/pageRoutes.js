@@ -2,6 +2,8 @@ const express = require("express");
 const router = express.Router();
 const { getLiveUser, clearSessionCookie, requirePageAuth } = require("../middleware/auth");
 const { hasAnyUsers } = require("../config/db");
+const { loadHub } = require("../lib/hub");
+const hubIcons = require("../public/js/hub-icons.js");
 
 const PAGES = [
   { route: "/",          id: "dash", title: "Overview",  view: "pages/dashboard", script: "dashboard" },
@@ -39,6 +41,25 @@ router.get("/track", (req, res) => {
     ogTitle: "Track Your Order – Mivora Couture Atelier",
     ogDescription: "Follow every handcrafted step of your Mivora garment from our studio atelier to your doorstep with live courier updates.",
   });
+});
+
+// Public Link Hub — managed from Settings → Link Hub
+router.get("/links", async (req, res) => {
+  try {
+    const { settings, links } = await loadHub({ onlyActive: true });
+    res.set("Cache-Control", "no-cache");
+    res.render("links", {
+      pageTitle: settings.title,
+      ogTitle: `${settings.title} – Links`,
+      ogDescription: settings.bio || settings.tagline || "",
+      hub: settings,
+      links,
+      iconSvg: hubIcons.svg,
+    });
+  } catch (err) {
+    console.error("Link hub error:", err.message);
+    res.status(500).send("Unable to load links.");
+  }
 });
 
 PAGES.forEach((p) => {

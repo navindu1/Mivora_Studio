@@ -6,7 +6,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "build": "esbuild src/admin-summary.tsx --bundle --minify --format=iife --target=es2020 --define:process.env.NODE_ENV=\\\"production\\\" --outfile=public/js/admin-summary.bundle.js && node --check server.js config/db.js middleware/auth.js middleware/upload.js routes/pageRoutes.js routes/apiRoutes.js lib/business.js",
-    "lint": "node --check server.js config/db.js middleware/auth.js middleware/upload.js routes/pageRoutes.js routes/apiRoutes.js lib/business.js public/sw.js public/js/core.js public/js/modals.js public/js/motion.js public/js/pages/dashboard.js public/js/pages/inventory.js public/js/pages/orders.js public/js/pages/customers.js",
+    "lint": "node --check lib/hub.js server.js config/db.js middleware/auth.js middleware/upload.js routes/pageRoutes.js routes/apiRoutes.js lib/business.js public/sw.js public/js/core.js public/js/modals.js public/js/motion.js public/js/pages/dashboard.js public/js/pages/inventory.js public/js/pages/orders.js public/js/pages/customers.js",
     "test": "node --test lib/business.test.js config/db.test.js"
   },
   "dependencies": {

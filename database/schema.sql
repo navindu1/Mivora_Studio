@@ -159,3 +159,27 @@ CREATE TABLE IF NOT EXISTS customer_notes (
   note TEXT DEFAULT '',
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- 13. Link Hub (public /links page, managed from Settings → Link Hub)
+CREATE TABLE IF NOT EXISTS hub_settings (
+  id INT PRIMARY KEY DEFAULT 1,
+  title VARCHAR(120) NOT NULL DEFAULT 'Mivora Studio',
+  tagline VARCHAR(160) DEFAULT 'Wear Your Aura',
+  bio VARCHAR(400) DEFAULT '',
+  logo_url TEXT DEFAULT NULL,
+  footer VARCHAR(160) DEFAULT '',
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS hub_links (
+  id SERIAL PRIMARY KEY,
+  label VARCHAR(120) NOT NULL,
+  sub VARCHAR(160) DEFAULT '',
+  url TEXT NOT NULL,
+  icon VARCHAR(30) NOT NULL DEFAULT 'link',
+  icon_url TEXT DEFAULT NULL,
+  featured BOOLEAN NOT NULL DEFAULT FALSE,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);

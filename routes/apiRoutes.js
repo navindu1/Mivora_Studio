@@ -5,6 +5,7 @@ const router = express.Router();
 const { pool } = require("../config/db");
 const { signToken, cookieOptions, clearSessionCookie, requireApiAuth, requireAdmin } = require("../middleware/auth");
 const { uploadProductImage, uploadToSupabase, deleteFromSupabase } = require("../middleware/upload");
+const { loadHub, cleanUrl } = require("../lib/hub");
 const { validateOrderStatus, createRateLimiter, computeAdminSummary } = require("../lib/business");
 
 const SZ = ["XS", "S", "M", "L", "XL", "XXL"];
@@ -1238,6 +1239,120 @@ router.delete("/users/:id", requireApiAuth, requireAdmin, async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+/* ==================== LINK HUB (admin) ==================== */
+
+const HUB_ICON_KEYS = new Set(Object.keys(require("../public/js/hub-icons.js").ICONS));
+const hubStr = (v, max) => String(v ?? "").trim().slice(0, max);
+
+router.get("/hub", requireApiAuth, requireAdmin, async (req, res) => {
+  try {
+    res.json(await loadHub({ onlyActive: false }));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put("/hub/settings", requireApiAuth, requireAdmin, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const logo = b.logo_url ? String(b.logo_url).slice(0, 1000) : null;
+    await pool.query(
+      `UPDATE hub_settings SET title=$1, tagline=$2, bio=$3, footer=$4, logo_url=$5, updated_at=NOW() WHERE id=1`,
+      [hubStr(b.title, 120) || "Mivora Studio", hubStr(b.tagline, 160), hubStr(b.bio, 400), hubStr(b.footer, 160), logo]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+function readHubLink(body) {
+  const label = hubStr(body.label, 120);
+  const url = cleanUrl(body.url);
+  if (!label) return { error: "Link name is required" };
+  if (!url) return { error: "Enter a valid link (https://…, tel:…, mailto:…)" };
+  return {
+    label,
+    url,
+    sub: hubStr(body.sub, 160),
+    icon: HUB_ICON_KEYS.has(body.icon) ? body.icon : "link",
+    icon_url: body.icon_url ? String(body.icon_url).slice(0, 1000) : null,
+    featured: !!body.featured,
+    active: body.active !== false,
+  };
+}
+
+router.post("/hub/links", requireApiAuth, requireAdmin, async (req, res) => {
+  try {
+    const d = readHubLink(req.body || {});
+    if (d.error) return res.status(400).json({ error: d.error });
+    const { rows } = await pool.query("SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM hub_links");
+    await pool.query(
+      `INSERT INTO hub_links (label, sub, url, icon, icon_url, featured, active, sort_order) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [d.label, d.sub, d.url, d.icon, d.icon_url, d.featured, d.active, rows[0].n]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// NOTE: registered before "/hub/links/:id" so "reorder" is not read as an id.
+router.post("/hub/links/reorder", requireApiAuth, requireAdmin, async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Number.isInteger) : [];
+    for (let i = 0; i < ids.length; i++) {
+      await pool.query("UPDATE hub_links SET sort_order = $1 WHERE id = $2", [i, ids[i]]);
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.patch("/hub/links/:id", requireApiAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const body = req.body || {};
+    // quick toggle (active switch) without re-validating everything
+    if (Object.keys(body).length === 1 && body.active !== undefined) {
+      await pool.query("UPDATE hub_links SET active = $1 WHERE id = $2", [!!body.active, id]);
+      return res.json({ ok: true });
+    }
+    const d = readHubLink(body);
+    if (d.error) return res.status(400).json({ error: d.error });
+    await pool.query(
+      `UPDATE hub_links SET label=$1, sub=$2, url=$3, icon=$4, icon_url=$5, featured=$6, active=$7 WHERE id=$8`,
+      [d.label, d.sub, d.url, d.icon, d.icon_url, d.featured, d.active, id]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete("/hub/links/:id", requireApiAuth, requireAdmin, async (req, res) => {
+  try {
+    await pool.query("DELETE FROM hub_links WHERE id = $1", [Number(req.params.id)]);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Logo / custom link-icon image upload → returns a public URL
+router.post("/hub/upload", requireApiAuth, requireAdmin, (req, res) => {
+  uploadProductImage.single("image")(req, res, async (err) => {
+    if (err) return res.status(400).json({ error: err.message });
+    if (!req.file) return res.status(400).json({ error: "No image received" });
+    try {
+      res.json({ url: await uploadToSupabase(req.file) });
+    } catch (e) {
+      res.status(500).json({ error: e.message });
+    }
+  });
 });
 
 /* ==================== BACKUP, RESTORE & CLEAR ==================== */
