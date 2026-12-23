@@ -10,6 +10,8 @@
     const _d = typeof ogDescription !== 'undefined' && ogDescription ? ogDescription : (hub.bio || '');
     const _c = typeof canonicalUrl !== 'undefined' && canonicalUrl ? canonicalUrl : '';
     const _i = typeof ogImageUrl !== 'undefined' && ogImageUrl ? ogImageUrl : '/images/og-mivora-studio.jpg';
+    const _it = typeof ogImageType !== 'undefined' && ogImageType ? ogImageType : '';
+    const _isHttpsImg = /^https:\/\//i.test(_i);
     const _tag = hub.tagline || 'Wear Your Aura';
     const _foot = hub.footer || ('© ' + new Date().getFullYear() + ' ' + hub.title);
   %>
@@ -18,16 +20,22 @@
   <meta name="description" content="<%= _d %>">
   <% if (_c) { %><link rel="canonical" href="<%= _c %>"><% } %>
   <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
   <meta property="og:site_name" content="<%= hub.title %>">
   <% if (_c) { %><meta property="og:url" content="<%= _c %>"><% } %>
   <meta property="og:title" content="<%= _t %>">
   <meta property="og:description" content="<%= _d %>">
   <meta property="og:image" content="<%= _i %>">
+  <% if (_isHttpsImg) { %><meta property="og:image:secure_url" content="<%= _i %>"><% } %>
+  <% if (_it) { %><meta property="og:image:type" content="<%= _it %>"><% } %>
+  <meta property="og:image:alt" content="<%= _t %>">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="<%= _t %>">
   <meta name="twitter:description" content="<%= _d %>">
   <meta name="twitter:image" content="<%= _i %>">
+  <meta name="twitter:image:alt" content="<%= _t %>">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/images/logos/logo-mini-warm.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">

@@ -5,19 +5,21 @@ const RUNTIME_FALLBACK_SECRET = crypto.randomBytes(32).toString("hex");
 const SECRET = () => (process.env.JWT_SECRET && process.env.JWT_SECRET.trim()) || RUNTIME_FALLBACK_SECRET;
 
 function isHttpsReq(req) {
-  return Boolean(req.secure || req.headers["x-forwarded-proto"] === "https");
+  const proto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+  return Boolean(req.secure || proto === "https");
 }
 
 function cookieOptions(req) {
   const secure = isHttpsReq(req);
+  const embedMode = process.env.EMBED_COOKIES === "1";
   const opts = {
     httpOnly: true,
-    sameSite: secure ? "none" : "lax",
+    sameSite: secure && embedMode ? "none" : "lax",
     secure,
     path: "/",
     maxAge: 1000 * 60 * 60 * 24 * 30,
   };
-  if (secure) opts.partitioned = true;
+  if (secure && embedMode) opts.partitioned = true;
   return opts;
 }
 
@@ -80,8 +82,11 @@ function verifySameOriginOrHeader(req) {
   const origin = req.headers.origin;
   if (!origin) return true;
   try {
-    const originHost = new URL(origin).host;
-    const expectedHost = (req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
+    const originHost = new URL(origin).host.toLowerCase();
+    const expectedHost = String(req.headers["x-forwarded-host"] || req.headers.host || "")
+      .split(",")[0]
+      .trim()
+      .toLowerCase();
     return Boolean(expectedHost && originHost === expectedHost);
   } catch {
     return false;
